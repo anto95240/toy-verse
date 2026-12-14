@@ -1,5 +1,17 @@
 import type { Filters } from "@/types/filters";
 import { isGiftOccasion } from "@/lib/themeProfile";
+import {
+  DEFAULT_RECENT_DAYS,
+  parseRecentDays,
+  type RecentDays,
+} from "@/utils/recentToys";
+import {
+  DEFAULT_NEW_SCOPE,
+  parseNewScope,
+  type NewTabScope,
+} from "@/utils/toyCompleteness";
+
+export type ThemeTab = "collection" | "wishlist" | "new";
 
 export type SortCriteria =
   | "added_desc"
@@ -8,6 +20,9 @@ export type SortCriteria =
   | "release_asc";
 
 export type ThemeViewState = {
+  view: ThemeTab;
+  recentDays: RecentDays;
+  newScope: NewTabScope;
   filters: Filters;
   page: number;
   sort: SortCriteria;
@@ -37,6 +52,9 @@ export const DEFAULT_FILTERS: Filters = {
 };
 
 export const DEFAULT_THEME_VIEW: ThemeViewState = {
+  view: "collection",
+  recentDays: DEFAULT_RECENT_DAYS,
+  newScope: DEFAULT_NEW_SCOPE,
   filters: DEFAULT_FILTERS,
   page: 1,
   sort: "added_desc",
@@ -71,13 +89,25 @@ function readBool(value: string): boolean | null {
   return null;
 }
 
-/** Relit page, tri et filtres depuis l'URL du thème. */
+/** Relit onglet, période récente, page, tri et filtres depuis l'URL du thème. */
 export function parseThemeView(raw: RawSearch): ThemeViewState {
   const pageValue = parseInt(readOne(raw, "page"), 10);
   const perValue = parseInt(readOne(raw, "per"), 10);
   const sortValue = readOne(raw, "sort") as SortCriteria;
+  const tabValue = readOne(raw, "tab");
+  const isSoon = readBool(readOne(raw, "soon"));
+
+  const view: ThemeTab =
+    tabValue === "new"
+      ? "new"
+      : isSoon === true
+        ? "wishlist"
+        : "collection";
 
   return {
+    view,
+    recentDays: parseRecentDays(readOne(raw, "days")),
+    newScope: parseNewScope(readOne(raw, "scope")),
     page: Number.isFinite(pageValue) && pageValue > 0 ? pageValue : 1,
     perPage: PAGE_SIZES.has(perValue) ? perValue : 24,
     sort: SORTS.has(sortValue) ? sortValue : "added_desc",
@@ -93,7 +123,7 @@ export function parseThemeView(raw: RawSearch): ThemeViewState {
         : "",
       giftYear: /^\d{4}$/.test(readOne(raw, "gyear")) ? readOne(raw, "gyear") : "",
       isExposed: readBool(readOne(raw, "exposed")),
-      isSoon: readBool(readOne(raw, "soon")),
+      isSoon,
     },
   };
 }
@@ -107,6 +137,15 @@ export function buildThemeViewSearch(
   const selectedToyId = current.get("selectedToyId");
   if (selectedToyId) params.set("selectedToyId", selectedToyId);
 
+  if (state.view === "new") {
+    params.set("tab", "new");
+    if (state.recentDays !== DEFAULT_RECENT_DAYS) {
+      params.set("days", String(state.recentDays));
+    }
+    if (state.newScope !== DEFAULT_NEW_SCOPE) {
+      params.set("scope", state.newScope);
+    }
+  }
   if (state.page > 1) params.set("page", String(state.page));
   if (state.sort !== "added_desc") params.set("sort", state.sort);
   if (state.perPage !== 24) params.set("per", String(state.perPage));

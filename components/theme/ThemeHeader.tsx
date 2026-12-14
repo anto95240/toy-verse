@@ -7,10 +7,14 @@ import {
   faFilter,
   faLayerGroup,
   faHeart,
+  faClock,
   faChevronRight,
   faHome,
   faTimes,
 } from "@fortawesome/free-solid-svg-icons";
+import type { ThemeTab } from "@/utils/themeViewQuery";
+import { RECENT_DAYS_OPTIONS, type RecentDays } from "@/utils/recentToys";
+import type { NewTabScope } from "@/utils/toyCompleteness";
 
 interface ThemeHeaderProps {
   themeName: string;
@@ -18,8 +22,14 @@ interface ThemeHeaderProps {
   totalToysCount: number;
   showMobileFilters: boolean;
   onToggleMobileFilters: () => void;
-  view: "collection" | "wishlist";
-  onViewChange: (view: "collection" | "wishlist") => void;
+  view: ThemeTab;
+  onViewChange: (view: ThemeTab) => void;
+  recentDays: RecentDays;
+  onRecentDaysChange: (days: RecentDays) => void;
+  newScope: NewTabScope;
+  onNewScopeChange: (scope: NewTabScope) => void;
+  recentCount?: number;
+  wishlistCount?: number;
   children?: React.ReactNode;
   isSearchActive?: boolean;
   onClearSearch?: () => void;
@@ -33,6 +43,12 @@ export default function ThemeHeader({
   onToggleMobileFilters,
   view,
   onViewChange,
+  recentDays,
+  onRecentDaysChange,
+  newScope,
+  onNewScopeChange,
+  recentCount,
+  wishlistCount,
   children,
   isSearchActive = false,
   onClearSearch,
@@ -57,43 +73,120 @@ export default function ThemeHeader({
           </span>
         </nav>
 
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <h1 className="text-2xl md:text-3xl font-black bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <h1 className="text-2xl md:text-3xl font-black bg-gradient-to-r from-foreground to-foreground/70 bg-clip-text truncate">
               {themeName}
             </h1>
-            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20">
+            <span className="px-2.5 py-0.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20 shrink-0">
               {filteredToysCount} / {totalToysCount}
             </span>
           </div>
 
-          <div className="flex p-1 bg-secondary/50 rounded-xl border border-border/50 self-start md:self-auto">
-            <button
-              onClick={() => onViewChange("collection")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all duration-200 ${
-                view === "collection"
-                  ? "bg-background text-foreground shadow-sm ring-1 ring-border/50"
-                  : "text-muted-foreground hover:text-foreground hover:bg-background/50"
-              }`}
-            >
-              <FontAwesomeIcon icon={faLayerGroup} />
-              Collection
-            </button>
-            <button
-              onClick={() => onViewChange("wishlist")}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-bold transition-all duration-200 ${
-                view === "wishlist"
-                  ? "bg-background text-pink-500 shadow-sm ring-1 ring-border/50"
-                  : "text-muted-foreground hover:text-pink-500 hover:bg-background/50"
-              }`}
-            >
-              <FontAwesomeIcon icon={faHeart} />
-              Wishlist
-            </button>
+          <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 self-start lg:self-auto max-w-full">
+            <div className="flex flex-wrap sm:flex-nowrap p-1 bg-secondary/50 rounded-xl border border-border/50 max-w-full">
+              <button
+                onClick={() => onViewChange("collection")}
+                className={`flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-bold transition-all duration-200 ${
+                  view === "collection"
+                    ? "bg-background text-foreground shadow-sm ring-1 ring-border/50"
+                    : "text-muted-foreground hover:text-foreground hover:bg-background/50"
+                }`}
+              >
+                <FontAwesomeIcon icon={faLayerGroup} />
+                Collection
+              </button>
+              <button
+                onClick={() => onViewChange("wishlist")}
+                className={`flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-bold transition-all duration-200 ${
+                  view === "wishlist"
+                    ? "bg-background text-pink-500 shadow-sm ring-1 ring-border/50"
+                    : "text-muted-foreground hover:text-pink-500 hover:bg-background/50"
+                }`}
+              >
+                <FontAwesomeIcon icon={faHeart} />
+                Wishlist
+                {typeof wishlistCount === "number" && wishlistCount > 0 && (
+                  <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-pink-500/15 text-pink-500 font-semibold">
+                    {wishlistCount}
+                  </span>
+                )}
+              </button>
+              <button
+                onClick={() => onViewChange("new")}
+                className={`flex items-center gap-2 px-3 sm:px-4 py-2 rounded-lg text-sm font-bold transition-all duration-200 ${
+                  view === "new"
+                    ? "bg-background text-emerald-600 dark:text-emerald-400 shadow-sm ring-1 ring-border/50"
+                    : "text-muted-foreground hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-background/50"
+                }`}
+              >
+                <FontAwesomeIcon icon={faClock} />
+                New
+                {typeof recentCount === "number" && (
+                  <span className="text-[11px] px-1.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 font-semibold">
+                    {recentCount}
+                  </span>
+                )}
+              </button>
+            </div>
+
+            {view === "new" && (
+              <div className="flex flex-wrap items-center gap-2">
+                <div
+                  className="flex items-center p-1 bg-secondary/50 rounded-xl border border-border/50"
+                  role="group"
+                  aria-label="Filtre de l'onglet New"
+                >
+                  {(
+                    [
+                      { id: "all", label: "Tout" },
+                      { id: "recent", label: "Récents" },
+                      { id: "incomplete", label: "À compléter" },
+                    ] as const
+                  ).map((opt) => (
+                    <button
+                      key={opt.id}
+                      type="button"
+                      onClick={() => onNewScopeChange(opt.id)}
+                      className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                        newScope === opt.id
+                          ? "bg-background text-foreground shadow-sm ring-1 ring-border/50"
+                          : "text-muted-foreground hover:text-foreground"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+
+                {newScope !== "incomplete" && (
+                  <div
+                    className="flex items-center p-1 bg-emerald-500/10 rounded-xl border border-emerald-500/20"
+                    role="group"
+                    aria-label="Période des ajouts récents"
+                  >
+                    {RECENT_DAYS_OPTIONS.map((days) => (
+                      <button
+                        key={days}
+                        type="button"
+                        onClick={() => onRecentDaysChange(days)}
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all ${
+                          recentDays === days
+                            ? "bg-emerald-600 text-white shadow-sm"
+                            : "text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/15"
+                        }`}
+                      >
+                        {days}j
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         </div>
 
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pt-2">
+        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-3 pt-2">
           <div className="flex flex-wrap items-center gap-3">
             <button
               onClick={onToggleMobileFilters}

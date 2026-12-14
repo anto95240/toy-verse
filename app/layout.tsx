@@ -60,7 +60,7 @@ export default function RootLayout({
         <ToastProvider>
           <FabProvider>
             
-            <div className="pb-20 md:pb-0 min-h-screen">
+            <div className="pb-20 xl:pb-0 min-h-screen">
               {children}
             </div>
             

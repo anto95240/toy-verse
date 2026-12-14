@@ -11,10 +11,15 @@ import ScrollToTop from "@/components/common/ScrollToTop";
 
 import { useToyFilters } from "@/hooks/toys/useToyFilters";
 import { useToyImages } from "@/hooks/toys/useToyImages";
+import { useQuickToyUpdate } from "@/hooks/toys/useQuickToyUpdate";
 import { useToast } from "@/context/ToastContext";
 import { useFab } from "@/context/FabContext";
 import type { ThemeViewState } from "@/utils/themeViewQuery";
 import { DEFAULT_THEME_VIEW } from "@/utils/themeViewQuery";
+import type { ThemeProfile } from "@/lib/themeProfile";
+import { dbProfileToThemeProfile } from "@/lib/themeProfileCompat";
+import { resolveThemeProfileForCheck } from "@/utils/toyCompleteness";
+import type { ThemeProfileDB } from "@/app/actions/themeProfiles";
 
 import ToyPageContent from "./ToyPageContent";
 import ToyPageActions from "./ToyPageActions";
@@ -51,6 +56,38 @@ export default function ToyPageClient({
   const [toyToEdit, setToyToEdit] = useState<Toy | null>(null);
   const [toyToDeleteId, setToyToDeleteId] = useState<string | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [customProfilesById, setCustomProfilesById] = useState<
+    Map<string, ThemeProfile>
+  >(() => new Map());
+
+  useEffect(() => {
+    if (!theme.profile_id) return;
+    let cancelled = false;
+    fetch("/api/profile/theme-profiles")
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { profiles?: ThemeProfileDB[] } | null) => {
+        if (cancelled || !data?.profiles) return;
+        const map = new Map<string, ThemeProfile>();
+        for (const p of data.profiles) {
+          map.set(p.id, dbProfileToThemeProfile(p));
+        }
+        setCustomProfilesById(map);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [theme.profile_id]);
+
+  const activeThemeProfile = useMemo(
+    () =>
+      resolveThemeProfileForCheck(
+        theme.themeName,
+        theme.profile_id,
+        customProfilesById
+      ),
+    [theme.themeName, theme.profile_id, customProfilesById]
+  );
 
   // Data hooks (from useHomeLogic refactoring)
   const {
@@ -81,6 +118,7 @@ export default function ToyPageClient({
   } = useToyFilters(theme.themeId, true, initialView.filters);
 
   const { toyImageUrls, removeToyImageUrl } = useToyImages(allToys, currentUserId);
+  const { toggleToyField, updatingIds } = useQuickToyUpdate(setToys);
 
   // Initialize auth
   useEffect(() => {
@@ -168,8 +206,14 @@ export default function ToyPageClient({
         initialPage={initialView.page}
         initialSort={initialView.sort}
         initialPerPage={initialView.perPage}
+        initialTab={initialView.view}
+        initialRecentDays={initialView.recentDays}
+        initialNewScope={initialView.newScope}
+        themeProfile={activeThemeProfile}
         toyImageUrls={toyImageUrls}
         currentUserId={currentUserId}
+        updatingToyIds={updatingIds}
+        onToggleToyField={toggleToyField}
         onToggleCategory={toggleCategory}
         onToggleSubcategory={toggleSubcategory}
         onToggleStudio={toggleStudio}

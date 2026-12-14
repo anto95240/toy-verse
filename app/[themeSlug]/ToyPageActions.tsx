@@ -44,7 +44,7 @@ export default function ToyPageActions({
   return (
     <>
       {/* Add Button (Desktop) */}
-      <div className="hidden md:block fixed bottom-20 right-6 md:bottom-8 z-40 animate-in zoom-in duration-300">
+      <div className="hidden xl:block fixed bottom-20 right-6 md:bottom-8 z-40 animate-in zoom-in duration-300">
         <button
           onClick={() => {
             onOpenModal();

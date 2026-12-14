@@ -147,7 +147,7 @@ export default function ThemesList({
           </button>
         </div>
       ) : (
-        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 pb-20 md:pb-0">
+        <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 pb-20 xl:pb-0">
           {themes.map((theme) => (
             <ThemeCard
               key={theme.id}
@@ -167,7 +167,7 @@ export default function ThemesList({
         </ul>
       )}
 
-      <div className="hidden md:block fixed bottom-24 right-6 sm:bottom-6 z-40">
+      <div className="hidden xl:block fixed bottom-24 right-6 sm:bottom-6 z-40">
         <button
           onClick={() => openEdit()}
           className="bg-primary text-primary-foreground w-12 h-12 rounded-full shadow-lg hover:bg-primary/90 flex items-center justify-center hover:scale-105 transition-all"

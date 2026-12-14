@@ -14,8 +14,20 @@ import Pagination from "@/components/common/Pagination";
 import ToySortControls from "@/components/toyGrid/ToySortControls";
 
 import { useToySorting } from "@/hooks/toys/useToySorting";
-import type { SortCriteria } from "@/utils/themeViewQuery";
+import type { QuickToggleField } from "@/hooks/toys/useQuickToyUpdate";
+import type { SortCriteria, ThemeTab } from "@/utils/themeViewQuery";
 import { buildThemeViewSearch } from "@/utils/themeViewQuery";
+import {
+  DEFAULT_RECENT_DAYS,
+  type RecentDays,
+} from "@/utils/recentToys";
+import {
+  DEFAULT_NEW_SCOPE,
+  getMissingImportantFields,
+  matchesNewTab,
+  type NewTabScope,
+} from "@/utils/toyCompleteness";
+import type { ThemeProfile } from "@/lib/themeProfile";
 
 interface ToyPageContentProps {
   theme: {
@@ -37,8 +49,14 @@ interface ToyPageContentProps {
   initialPage?: number;
   initialSort?: SortCriteria;
   initialPerPage?: number;
+  initialTab?: ThemeTab;
+  initialRecentDays?: RecentDays;
+  initialNewScope?: NewTabScope;
+  themeProfile?: ThemeProfile;
   toyImageUrls: Record<string, string>;
   currentUserId?: string;
+  updatingToyIds?: Record<string, boolean>;
+  onToggleToyField?: (toy: Toy, field: QuickToggleField) => void;
   onToggleCategory: (cat: string) => void;
   onToggleSubcategory: (sub: string) => void;
   onToggleStudio: (studio: string) => void;
@@ -71,8 +89,14 @@ export default function ToyPageContent({
   initialPage,
   initialSort,
   initialPerPage,
+  initialTab,
+  initialRecentDays = DEFAULT_RECENT_DAYS,
+  initialNewScope = DEFAULT_NEW_SCOPE,
+  themeProfile,
   toyImageUrls,
   currentUserId,
+  updatingToyIds,
+  onToggleToyField,
   onToggleCategory,
   onToggleSubcategory,
   onToggleStudio,
@@ -91,21 +115,64 @@ export default function ToyPageContent({
   const searchParams = useSearchParams();
 
   const [showMobileFilters, setShowMobileFilters] = useState(false);
-  const [view, setView] = useState<"collection" | "wishlist">(
-    filters.isSoon === true ? "wishlist" : "collection"
+  const [view, setView] = useState<ThemeTab>(
+    initialTab ?? (filters.isSoon === true ? "wishlist" : "collection")
   );
+  const [recentDays, setRecentDays] = useState<RecentDays>(initialRecentDays);
+  const [newScope, setNewScope] = useState<NewTabScope>(initialNewScope);
   const [selectedToyId, setSelectedToyId] = useState<string | null>(null);
   const selectedToyAppliedRef = useRef(false);
 
   const lookupToys = catalog ?? toys;
 
+  const missingFieldsByToyId = useMemo(() => {
+    const map: Record<string, string[]> = {};
+    for (const toy of lookupToys) {
+      const missing = getMissingImportantFields(
+        toy,
+        theme.themeName,
+        themeProfile
+      );
+      if (missing.length > 0) map[toy.id] = missing;
+    }
+    return map;
+  }, [lookupToys, theme.themeName, themeProfile]);
+
+  const recentCount = useMemo(
+    () =>
+      lookupToys.filter((toy) =>
+        matchesNewTab(toy, {
+          scope: newScope,
+          recentDays,
+          missingFields: missingFieldsByToyId[toy.id] ?? [],
+        })
+      ).length,
+    [lookupToys, newScope, recentDays, missingFieldsByToyId]
+  );
+
+  const wishlistCount = useMemo(
+    () => lookupToys.filter((toy) => toy.is_soon).length,
+    [lookupToys]
+  );
+
+  const visibleToys = useMemo(() => {
+    if (view !== "new") return toys;
+    return toys.filter((toy) =>
+      matchesNewTab(toy, {
+        scope: newScope,
+        recentDays,
+        missingFields: missingFieldsByToyId[toy.id] ?? [],
+      })
+    );
+  }, [toys, view, newScope, recentDays, missingFieldsByToyId]);
+
   const selectedToyData: (Toy & { theme_name: string })[] = useMemo(() => {
     if (!selectedToyId) {
-      return toys.map((toy) => ({ ...toy, theme_name: theme.themeName }));
+      return visibleToys.map((toy) => ({ ...toy, theme_name: theme.themeName }));
     }
     const toy = lookupToys.find((item) => item.id === selectedToyId);
     return toy ? [{ ...toy, theme_name: theme.themeName }] : [];
-  }, [selectedToyId, toys, lookupToys, theme.themeName]);
+  }, [selectedToyId, visibleToys, lookupToys, theme.themeName]);
 
   const {
     itemsPerPage,
@@ -127,7 +194,7 @@ export default function ToyPageContent({
     { page: initialPage, sort: initialSort, perPage: initialPerPage }
   );
 
-  const navigationKey = `${view}::${JSON.stringify(filters)}`;
+  const navigationKey = `${view}::${newScope}::${recentDays}::${JSON.stringify(filters)}`;
   const navigationKeyRef = useRef(navigationKey);
   // Revenir en page 1 seulement quand les filtres ou la vue changent vraiment.
   // La clé initiale est posée au rendu, donc un rechargement sur ?page=2 reste en page 2.
@@ -155,6 +222,9 @@ export default function ToyPageContent({
     const current = new URLSearchParams(window.location.search);
     const next = buildThemeViewSearch(
       {
+        view,
+        recentDays,
+        newScope,
         filters,
         page: currentPage,
         sort: sortCriteria,
@@ -169,17 +239,23 @@ export default function ToyPageContent({
     if (now !== nextUrl) {
       window.history.replaceState(window.history.state, "", nextUrl);
     }
-  }, [filters, currentPage, sortCriteria, itemsPerPage]);
+  }, [view, recentDays, newScope, filters, currentPage, sortCriteria, itemsPerPage]);
 
   // Handle view change with filter sync
   useEffect(() => {
+    if (view === "new") return;
     if (filters.isSoon === true && view !== "wishlist") setView("wishlist");
     else if (filters.isSoon === false && view !== "collection") setView("collection");
   }, [filters.isSoon, view]);
 
-  const handleViewChange = (newView: "collection" | "wishlist") => {
+  const handleViewChange = (newView: ThemeTab) => {
     setView(newView);
-    onSoonChange(newView === "wishlist");
+    if (newView === "new") {
+      onSoonChange(null);
+      setSortCriteria("added_desc");
+    } else {
+      onSoonChange(newView === "wishlist");
+    }
   };
 
   // ✅ Réinitialiser la ref quand le thème change
@@ -275,6 +351,12 @@ export default function ToyPageContent({
             onToggleMobileFilters={() => setShowMobileFilters(!showMobileFilters)}
             view={view}
             onViewChange={handleViewChange}
+            recentDays={recentDays}
+            onRecentDaysChange={setRecentDays}
+            newScope={newScope}
+            onNewScopeChange={setNewScope}
+            recentCount={recentCount}
+            wishlistCount={wishlistCount}
             isSearchActive={selectedToyId !== null}
             onClearSearch={handleClearSelection}
           >
@@ -310,6 +392,9 @@ export default function ToyPageContent({
             toyImageUrls={toyImageUrls}
             onEditToy={onEditToy}
             onDeleteToy={onDeleteToy}
+            onToggleToyField={onToggleToyField}
+            updatingToyIds={updatingToyIds}
+            missingFieldsByToyId={view === "new" ? missingFieldsByToyId : undefined}
             searchResults={selectedToyId ? selectedToyData : []}
             isSearchActive={selectedToyId !== null}
             onClearSearch={handleClearSelection}
@@ -321,7 +406,7 @@ export default function ToyPageContent({
               filters.locations.length > 0 ||
               !!filters.nbPiecesRange ||
               filters.isExposed !== null ||
-              filters.isSoon !== null ||
+              (view !== "wishlist" && filters.isSoon !== null) ||
               !!filters.releaseYear ||
               !!filters.giftOccasion ||
               !!filters.giftYear
@@ -329,6 +414,21 @@ export default function ToyPageContent({
             onResetFilters={onResetFilters}
             currentThemeName={theme.themeName}
             currentUserId={currentUserId}
+            emptyContext={
+              view === "new"
+                ? {
+                    mode: "new",
+                    recentDays,
+                    newScope,
+                    onExpandTo30Days:
+                      newScope !== "incomplete" && recentDays < 30
+                        ? () => setRecentDays(30)
+                        : undefined,
+                  }
+                : view === "wishlist"
+                  ? { mode: "wishlist" }
+                  : undefined
+            }
           />
 
           {/* Pagination au-dessous - visible partout */}

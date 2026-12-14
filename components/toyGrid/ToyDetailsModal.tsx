@@ -1,7 +1,13 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
+import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
+import { faPen, faEye, faHeart, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import Modal from "@/components/ui/Modal";
+import type { Toy } from "@/types/theme";
+import type { QuickToggleField } from "@/hooks/toys/useQuickToyUpdate";
+import { buildExploreUrl } from "@/utils/toyExplore";
 import {
   getThemeProfile,
   getFieldLabel,
@@ -19,6 +25,7 @@ interface DetailRow {
   key: DisplayKey;
   label: string;
   value: string;
+  links?: Array<{ text: string; href: string }>;
 }
 
 interface ToyDetailsModalProps {
@@ -28,6 +35,10 @@ interface ToyDetailsModalProps {
   onClose: () => void;
   themeName?: string | null;
   themeProfileId?: string | null;
+  onEdit?: (toy: Toy) => void;
+  onToggleToyField?: (toy: Toy, field: QuickToggleField) => void;
+  isUpdating?: boolean;
+  missingFields?: string[];
 }
 
 function resolveProfile(themeName?: string | null): ThemeProfile {
@@ -42,13 +53,38 @@ function resolveProfile(themeName?: string | null): ThemeProfile {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 function buildRows(toy: any, profile: ThemeProfile, themeName: string): { primary: DetailRow[]; secondary: DetailRow[] } {
   const v2 = toy.v2_data;
-  const category = v2?.category_ids?.[0]?.name || toy.categorie || null;
-  const subcategory = v2?.category_ids?.[1]?.name || null;
-  const studio = v2?.studio_ids?.[0]?.name || toy.studio || null;
-  const franchise = v2?.franchise_ids?.[0]?.name || null;
-  const license = v2?.license_ids?.[0]?.name || null;
-  const characters = (v2?.character_ids?.map((c: { name: string }) => c.name) ?? []).filter(Boolean);
-  const location = v2?.location_ids?.[0]?.name || null;
+  const catItem = v2?.category_ids?.[0];
+  const subItem = v2?.category_ids?.[1];
+  const stuItem = v2?.studio_ids?.[0];
+  const fraItem = v2?.franchise_ids?.[0];
+  const licItem = v2?.license_ids?.[0];
+  const charItems = (v2?.character_ids ?? []).filter((c: { id?: string; name?: string }) => c?.name);
+  const locItem = v2?.location_ids?.[0];
+
+  const category = catItem?.name || toy.categorie || null;
+  const subcategory = subItem?.name || null;
+  const studio = stuItem?.name || toy.studio || null;
+  const franchise = fraItem?.name || null;
+  const license = licItem?.name || null;
+  const characters = charItems.map((c: { name: string }) => c.name);
+  const location = locItem?.name || null;
+
+  const linksByKey: Partial<Record<DisplayKey, Array<{ text: string; href: string }>>> = {
+    ...(category ? { category: [{ text: category, href: buildExploreUrl("category", catItem?.id || category, category) }] } : {}),
+    ...(subcategory ? { subcategory: [{ text: subcategory, href: buildExploreUrl("category", subItem?.id || subcategory, subcategory) }] } : {}),
+    ...(studio ? { studio: [{ text: studio, href: buildExploreUrl("studio", stuItem?.id || studio, studio) }] } : {}),
+    ...(franchise ? { franchise: [{ text: franchise, href: buildExploreUrl("franchise", fraItem?.id || franchise, franchise) }] } : {}),
+    ...(license ? { license: [{ text: license, href: buildExploreUrl("license", licItem?.id || license, license) }] } : {}),
+    ...(charItems.length > 0
+      ? {
+          characters: charItems.map((c: { id?: string; name: string }) => ({
+            text: c.name,
+            href: buildExploreUrl("character", c.id || c.name, c.name),
+          })),
+        }
+      : {}),
+    ...(location ? { location: [{ text: location, href: buildExploreUrl("location", locItem?.id || location, location) }] } : {}),
+  };
   const year = formatReleaseYear(toy.release_date || toy.metadata?.release_date || null);
   const giftYear = formatReleaseYear(toy.gift_year || toy.metadata?.gift_year || null);
   const occasionLabel = giftOccasionLabel(toy.gift_occasion || toy.metadata?.gift_occasion);
@@ -144,13 +180,13 @@ function buildRows(toy: any, profile: ThemeProfile, themeName: string): { primar
   for (const key of essentialOrder) {
     const value = valueByKey[key];
     if (!value) continue;
-    primary.push({ key, label: labelFor(key), value });
+    primary.push({ key, label: labelFor(key), value, links: linksByKey[key] });
   }
 
   for (const key of secondaryOrder) {
     const value = valueByKey[key];
     if (!value) continue;
-    secondary.push({ key, label: labelFor(key), value });
+    secondary.push({ key, label: labelFor(key), value, links: linksByKey[key] });
   }
 
   if (primary.length === 0 && secondary.length > 0) {
@@ -160,7 +196,19 @@ function buildRows(toy: any, profile: ThemeProfile, themeName: string): { primar
   return { primary, secondary };
 }
 
-function Row({ label, value, emphasize }: { label: string; value: string; emphasize?: boolean }) {
+function Row({
+  label,
+  value,
+  links,
+  emphasize,
+  onNavigate,
+}: {
+  label: string;
+  value: string;
+  links?: Array<{ text: string; href: string }>;
+  emphasize?: boolean;
+  onNavigate?: () => void;
+}) {
   return (
     <div className="flex justify-between items-start gap-4">
       <span className="text-xs text-muted-foreground uppercase tracking-wider shrink-0 pt-0.5 w-28">
@@ -171,7 +219,22 @@ function Row({ label, value, emphasize }: { label: string; value: string; emphas
           emphasize ? "text-foreground font-semibold" : "text-foreground/90"
         }`}
       >
-        {value}
+        {links && links.length > 0 ? (
+          links.map((item, idx) => (
+            <React.Fragment key={`${item.href}-${idx}`}>
+              {idx > 0 && ", "}
+              <Link
+                href={item.href}
+                onClick={onNavigate}
+                className="text-primary hover:underline transition-colors"
+              >
+                {item.text}
+              </Link>
+            </React.Fragment>
+          ))
+        ) : (
+          value
+        )}
       </span>
     </div>
   );
@@ -182,6 +245,10 @@ export function ToyDetailsModal({
   isOpen,
   onClose,
   themeName,
+  onEdit,
+  onToggleToyField,
+  isUpdating = false,
+  missingFields,
 }: ToyDetailsModalProps) {
   const [showMore, setShowMore] = useState(false);
 
@@ -225,12 +292,26 @@ export function ToyDetailsModal({
               {toy.theme_name || toy.themeName}
             </span>
           )}
+          {missingFields && missingFields.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs">
+              <FontAwesomeIcon icon={faTriangleExclamation} className="text-[11px] shrink-0" />
+              <span className="font-semibold">Champs importants manquants :</span>
+              <span>{missingFields.join(", ")}</span>
+            </div>
+          )}
         </div>
 
         {primary.length > 0 && (
           <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-3">
             {primary.map((row) => (
-              <Row key={row.key} label={row.label} value={row.value} emphasize />
+              <Row
+                key={row.key}
+                label={row.label}
+                value={row.value}
+                links={row.links}
+                onNavigate={onClose}
+                emphasize
+              />
             ))}
           </div>
         )}
@@ -249,7 +330,13 @@ export function ToyDetailsModal({
             {showMore && (
               <div className="rounded-xl border border-border/60 bg-background/40 p-4 space-y-3">
                 {secondary.map((row) => (
-                  <Row key={`${row.key}-${row.label}`} label={row.label} value={row.value} />
+                  <Row
+                    key={`${row.key}-${row.label}`}
+                    label={row.label}
+                    value={row.value}
+                    links={row.links}
+                    onNavigate={onClose}
+                  />
                 ))}
                 {customEntries.map((entry) => (
                   <Row key={entry.label} label={entry.label} value={entry.value} />
@@ -259,19 +346,85 @@ export function ToyDetailsModal({
           </div>
         )}
 
-        {(toy.is_exposed || toy.is_soon) && (
-          <div className="flex flex-wrap gap-2">
-            {toy.is_exposed && (
-              <span className="text-xs px-2.5 py-1 rounded-md border border-green-500/30 text-green-600 dark:text-green-400 bg-green-500/10">
+        {onToggleToyField ? (
+          <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/60">
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                disabled={isUpdating}
+                onClick={() => onToggleToyField(toy, "is_exposed")}
+                aria-pressed={!!toy.is_exposed}
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border transition-all disabled:opacity-60 ${
+                  toy.is_exposed
+                    ? "border-emerald-500/35 text-emerald-600 dark:text-emerald-400 bg-emerald-500/15"
+                    : "border-border text-muted-foreground bg-secondary/40 hover:text-foreground"
+                }`}
+              >
+                <FontAwesomeIcon icon={faEye} className="text-[11px]" />
                 Exposé
-              </span>
-            )}
-            {toy.is_soon && (
-              <span className="text-xs px-2.5 py-1 rounded-md border border-violet-500/30 text-violet-600 dark:text-violet-400 bg-violet-500/10">
-                Prochainement
-              </span>
+              </button>
+              <button
+                type="button"
+                disabled={isUpdating}
+                onClick={() => onToggleToyField(toy, "is_soon")}
+                aria-pressed={!!toy.is_soon}
+                className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-1.5 rounded-lg border transition-all disabled:opacity-60 ${
+                  toy.is_soon
+                    ? "border-pink-500/35 text-pink-600 dark:text-pink-400 bg-pink-500/15"
+                    : "border-border text-muted-foreground bg-secondary/40 hover:text-foreground"
+                }`}
+              >
+                <FontAwesomeIcon icon={faHeart} className="text-[11px]" />
+                Wishlist
+              </button>
+            </div>
+
+            {onEdit && (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onEdit(toy);
+                }}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity"
+              >
+                <FontAwesomeIcon icon={faPen} className="text-xs" />
+                Modifier
+              </button>
             )}
           </div>
+        ) : (
+          <>
+            {(toy.is_exposed || toy.is_soon) && (
+              <div className="flex flex-wrap gap-2">
+                {toy.is_exposed && (
+                  <span className="text-xs px-2.5 py-1 rounded-md border border-green-500/30 text-green-600 dark:text-green-400 bg-green-500/10">
+                    Exposé
+                  </span>
+                )}
+                {toy.is_soon && (
+                  <span className="text-xs px-2.5 py-1 rounded-md border border-violet-500/30 text-violet-600 dark:text-violet-400 bg-violet-500/10">
+                    Prochainement
+                  </span>
+                )}
+              </div>
+            )}
+            {onEdit && (
+              <div className="flex justify-end pt-2 border-t border-border/60">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onClose();
+                    onEdit(toy);
+                  }}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-semibold hover:opacity-90 transition-opacity"
+                >
+                  <FontAwesomeIcon icon={faPen} className="text-xs" />
+                  Modifier
+                </button>
+              </div>
+            )}
+          </>
         )}
       </div>
     </Modal>

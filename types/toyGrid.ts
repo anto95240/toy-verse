@@ -1,10 +1,22 @@
 import type { Toy } from "@/types/theme"
+import type { QuickToggleField } from "@/hooks/toys/useQuickToyUpdate"
+import type { NewTabScope } from "@/utils/toyCompleteness"
+
+export type EmptyContext = {
+  mode: "collection" | "wishlist" | "new"
+  recentDays?: number
+  newScope?: NewTabScope
+  onExpandTo30Days?: () => void
+}
 
 export interface ToyGridProps {
   toys: Toy[]
   toyImageUrls: Record<string, string | null>
   onEditToy: (toy: Toy) => void
   onDeleteToy: (toyId: string) => void
+  onToggleToyField?: (toy: Toy, field: QuickToggleField) => void
+  updatingToyIds?: Record<string, boolean>
+  missingFieldsByToyId?: Record<string, string[]>
   searchResults?: (Toy & { theme_name: string })[]
   isSearchActive?: boolean
   isLoading?: boolean
@@ -13,6 +25,7 @@ export interface ToyGridProps {
   onClearSearch?: () => void
   currentThemeName?: string
   currentUserId?: string
+  emptyContext?: EmptyContext
 }
 
 export interface ToyImageProps {
@@ -27,6 +40,9 @@ export interface ToyCardProps {
   currentUserId?: string
   onEditToy: (toy: Toy) => void
   onDeleteToy: (toyId: string) => void
+  onToggleToyField?: (toy: Toy, field: QuickToggleField) => void
+  isUpdating?: boolean
+  missingFields?: string[]
   onViewDetails?: () => void
   isFromDifferentTheme?: boolean
   /** Fallback si toy.theme_name est absent */
