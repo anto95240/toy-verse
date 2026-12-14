@@ -97,7 +97,8 @@ export function useSmartSelect(
       });
       const data = await res.json();
       if (!res.ok || !data.entity?.id) {
-        setCreateError(data.error || "Impossible d'enregistrer cette entrée");
+        console.error("[useSmartSelect] Création échouée:", res.status, data);
+        setCreateError(data.error || data.details || "Impossible d'enregistrer cette entrée");
         return;
       }
       handleSelect({

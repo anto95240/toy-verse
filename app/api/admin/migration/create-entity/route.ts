@@ -1,4 +1,4 @@
-﻿import { NextResponse } from "next/server";
+import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import type { ReferentialEntityKey } from "@/types/theme";
@@ -40,11 +40,19 @@ function generateId(entityType: ReferentialEntityKey, slug: string): string {
     franchise: "franchise", character: "char", location: "location",
   };
   const random = Math.random().toString(36).slice(2, 6);
-  return `${prefixMap[entityType]}_${slug.slice(0, 30)}_${random}`;
+  const safeSlug = slug || "item";
+  return `${prefixMap[entityType]}_${safeSlug.slice(0, 30)}_${random}`;
 }
 
 export async function POST(req: Request) {
   try {
+    if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
+      return NextResponse.json(
+        { error: "Configuration serveur manquante (clé admin Supabase absente)" },
+        { status: 500 }
+      );
+    }
+
     const supabase = await createSupabaseServerClient();
     const { data: { user }, error: userError } = await supabase.auth.getUser();
     if (userError || !user) {
@@ -57,16 +65,17 @@ export async function POST(req: Request) {
       parentId?: string | null;
     };
 
-    if (!body.entityType || !body.name?.trim()) {
+    const table = TABLE_MAP[body.entityType];
+    if (!table || !body.name?.trim()) {
       return NextResponse.json({ error: "entityType et name requis" }, { status: 400 });
     }
 
-    const table = TABLE_MAP[body.entityType];
     const name = body.name.trim();
-    const slug = generateSlug(name);
+    const rawSlug = generateSlug(name);
+    const slug = rawSlug || `item-${Date.now().toString(36)}`;
     const id = generateId(body.entityType, slug);
 
-    // Admin : les lieux / franchises / personnages (et souvent tout le référentiel)
+    // Admin : les lieux / franchises / personnages / licences
     // ne sont pas insérables ni listables via le client utilisateur (RLS).
     const db = createSupabaseAdmin();
 
@@ -74,8 +83,9 @@ export async function POST(req: Request) {
       try {
         const hits = await searchReferential(db, body.entityType, name, 8);
         const picked = pickByNameOrAlias(hits, name);
-        const query = name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-        const fold = (value: string) => value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+        const fold = (value: string) =>
+          value.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
+        const query = fold(name);
         const exact = !!picked && (
           fold(picked.name) === query ||
           (picked.aliases ?? []).some((alias) => fold(alias) === query) ||
@@ -93,14 +103,26 @@ export async function POST(req: Request) {
       }
     }
 
-    // Déjà présent → on le renvoie pour qu'il apparaisse dans les listes
-    const { data: existing } = await db
+    // Déjà présent → on le renvoie (et on réactive si archivé)
+    const { data: existing, error: existingError } = await db
       .from(table)
-      .select("id, name, slug")
+      .select("id, name, slug, active")
       .eq("slug", slug)
       .maybeSingle();
 
+    if (existingError) {
+      console.error(`[create-entity] Lecture ${table} échouée:`, existingError);
+      return NextResponse.json(
+        { error: existingError.message || `Erreur d'accès à la table ${table}` },
+        { status: 500 }
+      );
+    }
+
     if (existing) {
+      if (existing.active === false) {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        await (db as any).from(table).update({ active: true }).eq("id", existing.id);
+      }
       return NextResponse.json({
         success: true,
         existed: true,
@@ -141,11 +163,41 @@ export async function POST(req: Request) {
     }
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const { error: insertError } = await (db as any).from(table).insert(payload);
+    const attemptInsert = async (row: Record<string, any>) =>
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (db as any).from(table).insert(row).select("id, name, slug").single();
+
+    let { data: created, error: insertError } = await attemptInsert(payload);
+
+    // Tolérer une table sans colonne `aliases` ou avec `id` auto-généré en UUID
+    if (insertError) {
+      const msg = insertError.message || "";
+      const retryPayload = { ...payload };
+      let shouldRetry = false;
+
+      if (/aliases/i.test(msg)) {
+        delete retryPayload.aliases;
+        shouldRetry = true;
+      }
+      if (/invalid input syntax for type uuid/i.test(msg)) {
+        delete retryPayload.id;
+        shouldRetry = true;
+      }
+
+      if (shouldRetry) {
+        const retry = await attemptInsert(retryPayload);
+        created = retry.data;
+        insertError = retry.error;
+      }
+    }
 
     if (insertError) {
       if (insertError.code === "23505") {
-        const { data: again } = await db.from(table).select("id, name, slug").eq("slug", slug).maybeSingle();
+        const { data: again } = await db
+          .from(table)
+          .select("id, name, slug")
+          .eq("slug", slug)
+          .maybeSingle();
         if (again) {
           return NextResponse.json({
             success: true,
@@ -154,16 +206,25 @@ export async function POST(req: Request) {
           });
         }
       }
-      return NextResponse.json({ error: insertError.message }, { status: 500 });
+      console.error(`[create-entity] Insert ${table} échoué:`, insertError);
+      return NextResponse.json(
+        { error: insertError.message || insertError.details || `Impossible d'insérer dans ${table}` },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({
       success: true,
-      entity: { id, name, slug, entityType: body.entityType },
+      entity: {
+        id: created?.id ?? id,
+        name: created?.name ?? name,
+        slug: created?.slug ?? slug,
+        entityType: body.entityType,
+      },
     });
   } catch (err: unknown) {
     const message = err instanceof Error ? err.message : "Erreur interne";
     console.error("[Migration CreateEntity API] Error:", err);
-    return NextResponse.json({ error: "Erreur interne", details: message }, { status: 500 });
+    return NextResponse.json({ error: message || "Erreur interne" }, { status: 500 });
   }
 }
