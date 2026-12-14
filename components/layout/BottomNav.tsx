@@ -12,6 +12,9 @@ import {
   faLayerGroup,
   faTimes,
   faChevronRight,
+  faClock,
+  faHeart,
+  faCompass,
 } from "@fortawesome/free-solid-svg-icons";
 import { createSlug } from "@/utils/slugUtils";
 import { useBottomNav } from "@/hooks/ui/useBottomNav";
@@ -44,7 +47,7 @@ export default function BottomNav() {
 
   return (
     <>
-      <div className="fixed bottom-0 left-0 right-0 h-16 bg-card border-t border-border/50 md:hidden z-30 flex items-center justify-around pb-safe shadow-elevation-4">
+      <div className="fixed bottom-0 left-0 right-0 h-16 bg-card border-t border-border/50 xl:hidden z-30 flex items-center justify-around pb-safe shadow-elevation-4">
         <NavButton
           href="/home"
           icon={faHome}
@@ -88,14 +91,14 @@ export default function BottomNav() {
       )}
 
       {isThemesOpen && (
-        <div className="fixed inset-0 z-50 flex flex-col justify-end md:hidden">
+        <div className="fixed inset-0 z-50 flex flex-col justify-end xl:hidden">
           <div
             className="absolute inset-0 bg-black/40 backdrop-blur-sm"
             onClick={() => setIsThemesOpen(false)}
           />
-          <div className="bg-background rounded-t-3xl p-6 max-h-[70vh] overflow-y-auto relative animate-slide-in shadow-elevation-4">
-            <div className="flex justify-between items-center mb-6 pb-4 border-b border-border/50">
-              <h3 className="font-title font-bold text-2xl text-gradient">Vos Thèmes</h3>
+          <div className="bg-background rounded-t-3xl p-6 max-h-[75vh] overflow-y-auto relative animate-slide-in shadow-elevation-4 w-full max-w-2xl mx-auto">
+            <div className="flex justify-between items-center mb-4 pb-4 border-b border-border/50">
+              <h3 className="font-title font-bold text-2xl text-gradient">Navigation &amp; Thèmes</h3>
               <button
                 onClick={() => setIsThemesOpen(false)}
                 aria-label="ferme la popup"
@@ -104,6 +107,35 @@ export default function BottomNav() {
                 <FontAwesomeIcon icon={faTimes} />
               </button>
             </div>
+            <div className="grid grid-cols-3 gap-2 mb-5">
+              <Link
+                href="/toys/new"
+                onClick={() => setIsThemesOpen(false)}
+                className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/25 text-emerald-600 dark:text-emerald-400 text-xs font-bold hover:bg-emerald-500/15 transition-colors"
+              >
+                <FontAwesomeIcon icon={faClock} className="text-base" />
+                <span>New</span>
+              </Link>
+              <Link
+                href="/toys/wishlist"
+                onClick={() => setIsThemesOpen(false)}
+                className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-pink-500/10 border border-pink-500/25 text-pink-500 text-xs font-bold hover:bg-pink-500/15 transition-colors"
+              >
+                <FontAwesomeIcon icon={faHeart} className="text-base" />
+                <span>Wishlist</span>
+              </Link>
+              <Link
+                href="/toys/explore"
+                onClick={() => setIsThemesOpen(false)}
+                className="flex flex-col items-center justify-center gap-1.5 p-3 rounded-xl bg-primary/10 border border-primary/25 text-primary text-xs font-bold hover:bg-primary/15 transition-colors"
+              >
+                <FontAwesomeIcon icon={faCompass} className="text-base" />
+                <span>Explorer</span>
+              </Link>
+            </div>
+            <p className="text-xs font-semibold text-muted-foreground uppercase tracking-wider mb-2">
+              Vos Thèmes
+            </p>
             <div className="space-y-2 pb-safe">
               {themes.length > 0 ? (
                 themes.map((t) => (

@@ -1,6 +1,6 @@
 import React, { useMemo } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faPen, faTrash } from "@fortawesome/free-solid-svg-icons";
+import { faPen, faTrash, faEye, faHeart, faTriangleExclamation } from "@fortawesome/free-solid-svg-icons";
 import { createSlug } from "@/utils/slugUtils";
 import { getThemeProfile } from "@/lib/themeProfile";
 import ToyImage from "./ToyImage";
@@ -46,6 +46,9 @@ export default function ToyCard({
   currentUserId,
   onEditToy,
   onDeleteToy,
+  onToggleToyField,
+  isUpdating = false,
+  missingFields,
   onViewDetails,
   isFromDifferentTheme = false,
   themeName: themeNameProp,
@@ -63,6 +66,10 @@ export default function ToyCard({
     e.stopPropagation();
     onDeleteToy(toy.id);
   };
+  const toggleField = (field: "is_exposed" | "is_soon") => (e: React.MouseEvent) => {
+    e.stopPropagation();
+    onToggleToyField?.(toy, field);
+  };
   const goToTheme = (e: React.MouseEvent) => {
     e.stopPropagation();
     if (toy.theme_name)
@@ -72,10 +79,10 @@ export default function ToyCard({
   return (
     <li className="group relative w-full hover:z-10 hover-lift [content-visibility:auto] [contain-intrinsic-size:auto_18rem]">
       <div
-        className="modern-card h-full rounded-2xl overflow-hidden sm:min-h-52 lg:min-h-56 xl:h-64 bg-card border border-border/60 hover:translate-y-0 hover:border-primary/50 flex flex-col lg:flex-row shadow-md cursor-pointer"
+        className="modern-card h-full rounded-2xl overflow-hidden sm:min-h-52 lg:min-h-56 xl:min-h-64 bg-card border border-border/60 hover:translate-y-0 hover:border-primary/50 flex flex-col lg:flex-row shadow-md cursor-pointer"
         onClick={onViewDetails}
       >
-        <div className="w-full lg:w-40 xl:w-48 bg-gradient-to-br from-secondary to-muted/50 flex flex-col items-center justify-between p-2 sm:p-3 lg:p-4 relative shrink-0">
+        <div className="w-full lg:w-36 xl:w-44 bg-gradient-to-br from-secondary to-muted/50 flex flex-col items-center justify-between p-3 lg:p-3.5 xl:p-4 gap-2 relative shrink-0">
           {showNumeroBadge && <NumberBadge n={toy.numero!} />}
 
           <div className="w-full flex items-center justify-center">
@@ -86,20 +93,22 @@ export default function ToyCard({
             />
           </div>
 
-          <div className="hidden sm:flex gap-2 mt-1 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex-wrap justify-center">
+          <div className="hidden sm:flex gap-2 mt-1 flex-wrap justify-center">
             <EditButton onClick={edit} />
             <DeleteButton onClick={remove} />
           </div>
         </div>
 
-        <div className="flex-1 p-2.5 sm:p-3 lg:p-3.5 xl:p-5 flex flex-col min-w-0">
+        <div className="flex-1 p-3 sm:p-4 xl:p-5 flex flex-col min-w-0">
           <div className="flex justify-between items-start mb-1.5 sm:mb-2 gap-1.5 min-w-0">
             <h3 className="font-title font-bold text-base sm:text-lg xl:text-xl text-foreground line-clamp-2 break-words">
               {toy.nom}
             </h3>
-            <div className="hidden sm:block shrink-0">
-              <ToyTags toy={toy} />
-            </div>
+            {!onToggleToyField && (
+              <div className="hidden sm:block shrink-0">
+                <ToyTags toy={toy} />
+              </div>
+            )}
             <div className="flex sm:hidden gap-1.5 shrink-0">
               <EditButton onClick={edit} />
               <DeleteButton onClick={remove} />
@@ -110,27 +119,81 @@ export default function ToyCard({
 
           <div className="flex flex-col gap-2 flex-1 mt-1.5">
             <ToySpecs toy={toy} themeName={themeName} hideNumero={showNumeroBadge} />
-          </div>
-
-          <div className="flex sm:hidden items-center justify-between mt-3 pt-2 border-t border-border/50 gap-2 text-xs">
-            <ToyTags toy={toy} />
-            {isFromDifferentTheme && toy.theme_name && (
-              <button
-                onClick={goToTheme}
-                className="font-semibold text-primary whitespace-nowrap"
-              >
-                {toy.theme_name} →
-              </button>
+            {missingFields && missingFields.length > 0 && (
+              <div className="inline-flex flex-wrap items-center gap-1.5 px-2.5 py-1 rounded-lg bg-amber-500/10 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs w-fit">
+                <FontAwesomeIcon icon={faTriangleExclamation} className="text-[11px] shrink-0" />
+                <span className="font-semibold">À compléter :</span>
+                <span>{missingFields.join(" · ")}</span>
+              </div>
             )}
           </div>
 
-          {isFromDifferentTheme && toy.theme_name && (
-            <button
-              onClick={goToTheme}
-              className="hidden sm:flex self-end text-sm font-semibold text-primary items-center gap-1 mt-auto"
-            >
-              Voir le thème {toy.theme_name} <span className="text-xs">↗</span>
-            </button>
+          {onToggleToyField ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 mt-3 pt-2.5 border-t border-border/40">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  disabled={isUpdating}
+                  onClick={toggleField("is_exposed")}
+                  aria-pressed={toy.is_exposed}
+                  title={toy.is_exposed ? "Retirer des exposés" : "Marquer comme exposé"}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all disabled:opacity-60 ${toy.is_exposed
+                    ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/35 hover:bg-emerald-500/25"
+                    : "bg-secondary/60 text-muted-foreground border-border/50 hover:text-foreground hover:bg-secondary"
+                    }`}
+                >
+                  <FontAwesomeIcon icon={faEye} className="text-[10px]" />
+                  <span>Exposé</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isUpdating}
+                  onClick={toggleField("is_soon")}
+                  aria-pressed={toy.is_soon}
+                  title={toy.is_soon ? "Passer dans la collection" : "Ajouter à la wishlist"}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold border transition-all disabled:opacity-60 ${toy.is_soon
+                    ? "bg-pink-500/15 text-pink-600 dark:text-pink-300 border-pink-500/35 hover:bg-pink-500/25"
+                    : "bg-secondary/60 text-muted-foreground border-border/50 hover:text-foreground hover:bg-secondary"
+                    }`}
+                >
+                  <FontAwesomeIcon icon={faHeart} className="text-[10px]" />
+                  <span>Wishlist</span>
+                </button>
+              </div>
+
+              {isFromDifferentTheme && toy.theme_name && (
+                <button
+                  type="button"
+                  onClick={goToTheme}
+                  className="text-xs font-semibold text-primary hover:underline whitespace-nowrap ml-auto"
+                >
+                  {toy.theme_name} ↗
+                </button>
+              )}
+            </div>
+          ) : (
+            <>
+              <div className="flex sm:hidden items-center justify-between mt-3 pt-2 border-t border-border/50 gap-2 text-xs">
+                <ToyTags toy={toy} />
+                {isFromDifferentTheme && toy.theme_name && (
+                  <button
+                    onClick={goToTheme}
+                    className="font-semibold text-primary whitespace-nowrap"
+                  >
+                    {toy.theme_name} →
+                  </button>
+                )}
+              </div>
+
+              {isFromDifferentTheme && toy.theme_name && (
+                <button
+                  onClick={goToTheme}
+                  className="hidden sm:flex self-end text-sm font-semibold text-primary items-center gap-1 mt-auto"
+                >
+                  Voir le thème {toy.theme_name} <span className="text-xs">↗</span>
+                </button>
+              )}
+            </>
           )}
         </div>
       </div>

@@ -38,6 +38,9 @@ export default function ToyGrid({
   toyImageUrls,
   onEditToy,
   onDeleteToy,
+  onToggleToyField,
+  updatingToyIds,
+  missingFieldsByToyId,
   searchResults,
   isSearchActive = false,
   isLoading = false,
@@ -46,11 +49,15 @@ export default function ToyGrid({
   onClearSearch,
   currentThemeName,
   currentUserId,
+  emptyContext,
 }: ToyGridProps) {
-  // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  const [detailsToy, setDetailsToy] = React.useState<any | null>(null);
+  const [detailsToyId, setDetailsToyId] = React.useState<string | null>(null);
 
   const displayToys = isSearchActive && searchResults ? searchResults : toys;
+  const detailsToy = React.useMemo(
+    () => (detailsToyId ? displayToys.find((t) => t.id === detailsToyId) ?? null : null),
+    [detailsToyId, displayToys]
+  );
   const showGlobalBanner =
     isSearchActive &&
     searchResults &&
@@ -71,13 +78,14 @@ export default function ToyGrid({
         isFiltered={isFiltered}
         onClearSearch={onClearSearch}
         onResetFilters={onResetFilters}
+        emptyContext={emptyContext}
       />
     );
 
   return (
     <div className="w-full">
       {showGlobalBanner && <GlobalResultsBanner onClear={onClearSearch} />}
-      <ul className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-6">
+      <ul className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-5 xl:gap-6">
         {displayToys.map((toy) => (
           <ToyCard
             key={toy.id}
@@ -86,8 +94,11 @@ export default function ToyGrid({
             currentUserId={currentUserId}
             onEditToy={onEditToy}
             onDeleteToy={onDeleteToy}
-            onViewDetails={() => setDetailsToy(toy)}
-            isFromDifferentTheme={toy.theme_name !== currentThemeName}
+            onToggleToyField={onToggleToyField}
+            isUpdating={!!updatingToyIds?.[toy.id]}
+            missingFields={missingFieldsByToyId?.[toy.id]}
+            onViewDetails={() => setDetailsToyId(toy.id)}
+            isFromDifferentTheme={Boolean(toy.theme_name) && toy.theme_name !== currentThemeName}
             themeName={currentThemeName}
           />
         ))}
@@ -95,8 +106,12 @@ export default function ToyGrid({
       <ToyDetailsModal
         toy={detailsToy}
         isOpen={!!detailsToy}
-        onClose={() => setDetailsToy(null)}
-        themeName={currentThemeName}
+        onClose={() => setDetailsToyId(null)}
+        themeName={detailsToy?.theme_name || currentThemeName}
+        onEdit={onEditToy}
+        onToggleToyField={onToggleToyField}
+        isUpdating={detailsToy ? !!updatingToyIds?.[detailsToy.id] : false}
+        missingFields={detailsToy ? missingFieldsByToyId?.[detailsToy.id] : undefined}
       />
     </div>
   );

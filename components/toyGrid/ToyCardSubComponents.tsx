@@ -1,6 +1,8 @@
 import React, { useMemo } from "react";
+import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPen, faTrash } from "@fortawesome/free-solid-svg-icons";
+import { buildExploreUrl, type ExploreEntityType } from "@/utils/toyExplore";
 import {
   getThemeProfile,
   getFieldLabel,
@@ -43,14 +45,29 @@ type ToyLike = {
 
 function resolveToyFields(toy: ToyLike) {
   const v2 = toy.v2_data;
+  const cat = v2?.category_ids?.[0];
+  const sub = v2?.category_ids?.[1];
+  const stu = v2?.studio_ids?.[0];
+  const fra = v2?.franchise_ids?.[0];
+  const lic = v2?.license_ids?.[0];
+  const loc = v2?.location_ids?.[0];
+  const chars = (v2?.character_ids ?? []).filter((c) => c?.name);
+
   return {
-    category: v2?.category_ids?.[0]?.name || toy.categorie || null,
-    subcategory: v2?.category_ids?.[1]?.name || null,
-    studio: v2?.studio_ids?.[0]?.name || toy.studio || null,
-    franchise: v2?.franchise_ids?.[0]?.name || null,
-    license: v2?.license_ids?.[0]?.name || null,
-    characters: (v2?.character_ids?.map((c) => c.name) ?? []).filter(Boolean) as string[],
-    location: v2?.location_ids?.[0]?.name || null,
+    category: cat?.name || toy.categorie || null,
+    categoryId: cat?.id || toy.categorie || null,
+    subcategory: sub?.name || null,
+    subcategoryId: sub?.id || null,
+    studio: stu?.name || toy.studio || null,
+    studioId: stu?.id || toy.studio || null,
+    franchise: fra?.name || null,
+    franchiseId: fra?.id || null,
+    license: lic?.name || null,
+    licenseId: lic?.id || null,
+    characters: chars.map((c) => c.name),
+    characterItems: chars,
+    location: loc?.name || null,
+    locationId: loc?.id || null,
     numero: toy.numero || null,
     nb_pieces: toy.nb_pieces ?? null,
     taille: toy.taille ?? null,
@@ -86,36 +103,96 @@ export const ToyCategories = ({
   const fields = resolveToyFields(toy);
   const keys = glanceKeys(profile);
 
-  const parts: { label?: string; text: string; strong?: boolean }[] = [];
+  const parts: {
+    label?: string;
+    text: string;
+    strong?: boolean;
+    links?: Array<{ text: string; href: string }>;
+  }[] = [];
+
+  const linkFor = (entity: ExploreEntityType, id: string | null, name: string) =>
+    buildExploreUrl(entity, id || name, name);
 
   if (fields.category) {
-    parts.push({ text: fields.category, strong: true });
+    parts.push({
+      text: fields.category,
+      strong: true,
+      links: [
+        {
+          text: fields.category,
+          href: linkFor("category", fields.categoryId, fields.category),
+        },
+      ],
+    });
   }
 
   for (const key of keys) {
     if (key === "subcategory" && fields.subcategory) {
-      // Fusionné avec la catégorie si déjà affichée
+      const subHref = linkFor("category", fields.subcategoryId, fields.subcategory);
       if (parts.length > 0 && parts[0].text === fields.category) {
         parts[0].text = `${fields.category} / ${fields.subcategory}`;
+        parts[0].links = [
+          ...(parts[0].links ?? []),
+          { text: fields.subcategory, href: subHref },
+        ];
       } else {
         parts.push({
           label: getFieldLabel(profile, "subcategory") || undefined,
           text: fields.subcategory,
+          links: [{ text: fields.subcategory, href: subHref }],
         });
       }
     } else if (key === "studio" && fields.studio) {
-      parts.push({ text: fields.studio, strong: true });
+      parts.push({
+        text: fields.studio,
+        strong: true,
+        links: [
+          {
+            text: fields.studio,
+            href: linkFor("studio", fields.studioId, fields.studio),
+          },
+        ],
+      });
     } else if (key === "franchise" && fields.franchise) {
-      parts.push({ text: fields.franchise });
+      parts.push({
+        text: fields.franchise,
+        links: [
+          {
+            text: fields.franchise,
+            href: linkFor("franchise", fields.franchiseId, fields.franchise),
+          },
+        ],
+      });
     } else if (key === "license" && fields.license) {
-      parts.push({ text: fields.license });
-    } else if (key === "characters" && fields.characters.length > 0) {
-      parts.push({ text: fields.characters.slice(0, 2).join(", ") });
+      parts.push({
+        text: fields.license,
+        links: [
+          {
+            text: fields.license,
+            href: linkFor("license", fields.licenseId, fields.license),
+          },
+        ],
+      });
+    } else if (key === "characters" && fields.characterItems.length > 0) {
+      const topChars = fields.characterItems.slice(0, 2);
+      parts.push({
+        text: topChars.map((c) => c.name).join(", "),
+        links: topChars.map((c) => ({
+          text: c.name,
+          href: linkFor("character", c.id, c.name),
+        })),
+      });
     } else if (key === "location" && fields.location) {
       parts.push({
         label: getFieldLabel(profile, "location") || undefined,
         text: fields.location,
         strong: true,
+        links: [
+          {
+            text: fields.location,
+            href: linkFor("location", fields.locationId, fields.location),
+          },
+        ],
       });
     }
   }
@@ -142,7 +219,27 @@ export const ToyCategories = ({
           }
         >
           {i > 0 && <span className="text-muted-foreground/40 mr-2">·</span>}
-          {p.label ? `${p.label} : ${p.text}` : p.text}
+          {p.label ? `${p.label} : ` : null}
+          {p.links && p.links.length > 0 ? (
+            p.links.map((l, idx) => (
+              <React.Fragment key={`${l.href}-${idx}`}>
+                {idx > 0 && (
+                  <span className="opacity-60">
+                    {p.links!.length === 2 && p.text.includes(" / ") ? " / " : ", "}
+                  </span>
+                )}
+                <Link
+                  href={l.href}
+                  onClick={(e) => e.stopPropagation()}
+                  className="hover:underline hover:text-primary transition-colors"
+                >
+                  {l.text}
+                </Link>
+              </React.Fragment>
+            ))
+          ) : (
+            p.text
+          )}
         </span>
       ))}
     </div>
