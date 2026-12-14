@@ -47,8 +47,6 @@ function isFieldFilled(toy: Toy, key: FieldKey): boolean {
       );
     case "franchise":
       return (toy.franchise_ids?.filter(Boolean).length ?? 0) > 0;
-    case "license":
-      return (toy.license_ids?.filter(Boolean).length ?? 0) > 0;
     case "characters":
       return (toy.character_ids?.filter(Boolean).length ?? 0) > 0;
     case "location":
@@ -67,14 +65,12 @@ const DEFAULT_LABELS: Record<FieldKey, string> = {
   franchise: "Franchise",
   characters: "Personnage(s)",
   studio: "Studio",
-  license: "Licence",
   taille: "Taille",
   location: "Lieu",
 };
 
 const OPTIONAL_PRIMARY_FIELDS = new Set<FieldKey>([
   "franchise",
-  "license",
   "characters",
   "subcategory",
 ]);
@@ -94,7 +90,7 @@ function isPlusPlusTheme(themeName: string): boolean {
  * - Si null en base : Exposé, Prochainement
  * - Dynamiques (selon `primaryFields` et hors `hiddenFields`) :
  *   nb_pieces, numero (hors thème Plus Plus), studio, location, taille
- *   (franchise, licence, personnage et sous-catégorie restent optionnels).
+ *   (franchise, personnage et sous-catégorie restent optionnels).
  */
 export function getMissingImportantFields(
   toy: Toy,

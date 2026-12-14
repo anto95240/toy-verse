@@ -366,7 +366,7 @@ function CreateForm({
   const [aliases, setAliases]         = useState("");
   const [parentId, setParentId]       = useState("");
 
-  const hasParent = ["category", "studio", "license", "franchise", "location"].includes(entityType);
+  const hasParent = ["category", "studio", "franchise", "location"].includes(entityType);
   const parentItems = allItems.filter((i) => i.active);
 
   return (

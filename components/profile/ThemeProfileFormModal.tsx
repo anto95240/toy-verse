@@ -12,7 +12,6 @@ export const ALL_FIELDS: { key: string; label: string; description: string }[] =
   { key: "franchise",  label: "Franchise",        description: "Univers, saga (ex : Star Wars)" },
   { key: "characters", label: "Personnages",       description: "Personnages représentés" },
   { key: "studio",     label: "Studio / Marque",  description: "Fabricant, éditeur, studio" },
-  { key: "license",    label: "Licence",           description: "Licence officielle (ex: Disney)" },
   { key: "taille",     label: "Taille",            description: "Dimensions ou échelle" },
   { key: "location",   label: "Lieu d'achat",      description: "Où il a été acheté / trouvé" },
 ];
@@ -56,14 +55,18 @@ export default function ThemeProfileFormModal({ profile, onSave, onClose, isPend
 
   useEffect(() => {
     if (profile) {
+      const validKeys = new Set(ALL_FIELDS.map((f) => f.key));
+      const cleanList = (list?: string[] | null) => (list ?? []).filter((k) => validKeys.has(k));
+      const cleanRecord = (rec?: Record<string, string> | null) =>
+        Object.fromEntries(Object.entries(rec ?? {}).filter(([k]) => validKeys.has(k)));
       setForm({
         label:                  profile.label,
         emoji:                  profile.emoji,
-        primary_fields:         profile.primary_fields ?? [],
-        details_first_fields:   profile.details_first_fields ?? [],
-        hidden_fields:          profile.hidden_fields ?? [],
-        field_labels:           profile.field_labels ?? {},
-        field_placeholders:     profile.field_placeholders ?? {},
+        primary_fields:         cleanList(profile.primary_fields),
+        details_first_fields:   cleanList(profile.details_first_fields),
+        hidden_fields:          cleanList(profile.hidden_fields),
+        field_labels:           cleanRecord(profile.field_labels),
+        field_placeholders:     cleanRecord(profile.field_placeholders),
         suggested_category_names: profile.suggested_category_names ?? [],
         hint:                   profile.hint,
         auto_open_details:      profile.auto_open_details,

@@ -18,12 +18,22 @@ export function useNavbarLogic() {
     if (themes.length > 0) return;
 
     let cancelled = false;
+    type ThemeWithToys = Theme & { toys?: { count: number }[] };
+
     supabase
       .from("themes")
-      .select("id, name")
-      .order("name")
+      .select("id, name, created_at, toys(count)")
+      .order("created_at", { ascending: false })
+      .returns<ThemeWithToys[]>()
       .then(({ data }) => {
-        if (!cancelled && data) setThemes(data as Theme[]);
+        if (cancelled || !data) return;
+        const sorted = data
+          .map((theme) => ({
+            ...theme,
+            toys_count: theme.toys?.[0]?.count ?? 0,
+          }))
+          .sort((a, b) => b.toys_count - a.toys_count);
+        setThemes(sorted);
       });
 
     return () => {

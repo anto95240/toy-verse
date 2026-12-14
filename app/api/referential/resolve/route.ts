@@ -14,7 +14,6 @@
  * {
  *   "category_ids":  ["cat_xxx", "cat_yyy"],
  *   "studio_ids":    ["studio_xxx"],
- *   "license_ids":   [],
  *   "franchise_ids": [],
  *   "character_ids": [],
  *   "location_ids":  []
@@ -24,7 +23,6 @@
  * {
  *   "categories":  [{ id, name, slug }],
  *   "studios":     [...],
- *   "licenses":    [...],
  *   "franchises":  [...],
  *   "characters":  [...],
  *   "locations":   [...]
@@ -76,17 +74,15 @@ export async function POST(req: NextRequest) {
     const body = await req.json() as {
       category_ids?:  string[];
       studio_ids?:    string[];
-      license_ids?:   string[];
       franchise_ids?: string[];
       character_ids?: string[];
       location_ids?:  string[];
     };
 
-    const [categories, studios, licenses, franchises, characters, locations] =
+    const [categories, studios, franchises, characters, locations] =
       await Promise.all([
         resolveIds(supabaseAdmin, "categories_v2",  body.category_ids  ?? []),
         resolveIds(supabaseAdmin, "studios",         body.studio_ids    ?? []),
-        resolveIds(supabaseAdmin, "licenses",        body.license_ids   ?? []),
         resolveIds(supabaseAdmin, "franchises",      body.franchise_ids ?? []),
         resolveIds(supabaseAdmin, "characters",      body.character_ids ?? []),
         resolveIds(supabaseAdmin, "locations",       body.location_ids  ?? []),
@@ -95,7 +91,6 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({
       categories,
       studios,
-      licenses,
       franchises,
       characters,
       locations,

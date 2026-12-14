@@ -26,7 +26,6 @@ export type ToyFormValues = Omit<Toy, "id" | "created_at"> & {
   _v2_category: SmartSelectItem | null;
   _v2_subcategory: SmartSelectItem | null;
   _v2_studio: SmartSelectItem | null;
-  _v2_license: SmartSelectItem | null;
   _v2_franchise: SmartSelectItem | null;
   _v2_characters: SmartSelectItem[];
   _v2_location: SmartSelectItem | null;
@@ -69,14 +68,12 @@ export function createEmptyToyFormValues(
     gift_year: null,
     category_ids: [],
     studio_ids: [],
-    license_ids: [],
     franchise_ids: [],
     character_ids: [],
     location_ids: [],
     _v2_category: null,
     _v2_subcategory: null,
     _v2_studio: null,
-    _v2_license: null,
     _v2_franchise: null,
     _v2_characters: [],
     _v2_location: null,
@@ -89,7 +86,6 @@ export function serializeToyFormValues(
 ): Omit<Toy, "id" | "created_at"> {
   const legacyStudioParts: string[] = [];
   if (form._v2_studio) legacyStudioParts.push(form._v2_studio.name);
-  if (form._v2_license) legacyStudioParts.push(form._v2_license.name);
   if (form._v2_franchise) legacyStudioParts.push(form._v2_franchise.name);
   const legacyStudio = legacyStudioParts.length > 0
     ? legacyStudioParts.join(" / ")
@@ -129,7 +125,6 @@ const ALL_FIELDS: FieldKey[] = [
   "franchise",
   "characters",
   "studio",
-  "license",
   "taille",
   "location"
 ];
@@ -290,19 +285,6 @@ export default function ToyForm({
             placeholder={ph("studio", "Rechercher un studio...")}
             value={form._v2_studio}
             onChange={(item) => updateField("_v2_studio", item)}
-            disabled={loading}
-          />
-        );
-      case "license":
-        return (
-          <SmartSelect
-            key="license"
-            id="license"
-            entityType="license"
-            label={lbl("license", "Licence")}
-            placeholder={ph("license", "Rechercher une licence...")}
-            value={form._v2_license}
-            onChange={(item) => updateField("_v2_license", item)}
             disabled={loading}
           />
         );

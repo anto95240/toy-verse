@@ -13,7 +13,6 @@ import { redirect } from "next/navigation";
 const NAV_ITEMS = [
   { href: "/admin/referential/category",  label: "Catégories",  icon: "🏷️",  description: "Arborescence des catégories" },
   { href: "/admin/referential/studio",    label: "Studios",     icon: "🏢",  description: "Studios de production" },
-  { href: "/admin/referential/license",   label: "Licences",    icon: "⚖️",  description: "Licences officielles" },
   { href: "/admin/referential/franchise", label: "Franchises",  icon: "🎬",  description: "Univers et franchises" },
   { href: "/admin/referential/character", label: "Personnages", icon: "🧑",  description: "Personnages de la collection" },
   { href: "/admin/referential/location",  label: "Lieux",       icon: "📍",  description: "Lieux d'achat (souvenirs)" },

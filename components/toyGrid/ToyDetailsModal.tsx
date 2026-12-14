@@ -57,7 +57,6 @@ function buildRows(toy: any, profile: ThemeProfile, themeName: string): { primar
   const subItem = v2?.category_ids?.[1];
   const stuItem = v2?.studio_ids?.[0];
   const fraItem = v2?.franchise_ids?.[0];
-  const licItem = v2?.license_ids?.[0];
   const charItems = (v2?.character_ids ?? []).filter((c: { id?: string; name?: string }) => c?.name);
   const locItem = v2?.location_ids?.[0];
 
@@ -65,7 +64,6 @@ function buildRows(toy: any, profile: ThemeProfile, themeName: string): { primar
   const subcategory = subItem?.name || null;
   const studio = stuItem?.name || toy.studio || null;
   const franchise = fraItem?.name || null;
-  const license = licItem?.name || null;
   const characters = charItems.map((c: { name: string }) => c.name);
   const location = locItem?.name || null;
 
@@ -74,7 +72,6 @@ function buildRows(toy: any, profile: ThemeProfile, themeName: string): { primar
     ...(subcategory ? { subcategory: [{ text: subcategory, href: buildExploreUrl("category", subItem?.id || subcategory, subcategory) }] } : {}),
     ...(studio ? { studio: [{ text: studio, href: buildExploreUrl("studio", stuItem?.id || studio, studio) }] } : {}),
     ...(franchise ? { franchise: [{ text: franchise, href: buildExploreUrl("franchise", fraItem?.id || franchise, franchise) }] } : {}),
-    ...(license ? { license: [{ text: license, href: buildExploreUrl("license", licItem?.id || license, license) }] } : {}),
     ...(charItems.length > 0
       ? {
           characters: charItems.map((c: { id?: string; name: string }) => ({
@@ -95,7 +92,6 @@ function buildRows(toy: any, profile: ThemeProfile, themeName: string): { primar
     subcategory,
     studio,
     franchise,
-    license,
     characters: characters.length > 0 ? characters.join(", ") : null,
     location,
     numero: toy.numero ? String(toy.numero) : toy.metadata?.numero ? String(toy.metadata.numero) : null,
@@ -119,7 +115,6 @@ function buildRows(toy: any, profile: ThemeProfile, themeName: string): { primar
     subcategory: "Sous-catégorie",
     studio: "Studio",
     franchise: "Franchise",
-    license: "Licence",
     characters: "Personnage(s)",
     location: "Lieu d'achat",
     numero: "Numéro",
@@ -157,7 +152,6 @@ function buildRows(toy: any, profile: ThemeProfile, themeName: string): { primar
     "subcategory",
     "studio",
     "franchise",
-    "license",
     "characters",
     "location",
     "numero",

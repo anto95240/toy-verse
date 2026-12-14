@@ -121,7 +121,6 @@ export default function ExploreToysView({
   const countsByType = useMemo(() => {
     const counts: Record<ExploreEntityType, number> = {
       franchise: 0,
-      license: 0,
       studio: 0,
       category: 0,
       character: 0,
@@ -295,7 +294,7 @@ export default function ExploreToysView({
                 </div>
               </div>
 
-              {/* Sélecteur de type (Franchise, Licence, Studio, Catégorie, Personnage, Lieu) */}
+              {/* Sélecteur de type (Franchise, Studio, Catégorie, Personnage, Lieu) */}
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
@@ -350,7 +349,7 @@ export default function ExploreToysView({
                       type="text"
                       value={entitySearch}
                       onChange={(e) => setEntitySearch(e.target.value)}
-                      placeholder="Rechercher franchise, licence, studio..."
+                      placeholder="Rechercher franchise, studio, catégorie..."
                       className="w-full pl-8 pr-8 py-2 text-sm bg-secondary border border-border/50 rounded-xl focus:ring-2 focus:ring-primary/20 outline-none"
                     />
                     {entitySearch && (

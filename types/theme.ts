@@ -43,7 +43,6 @@ export type Toy = {
   // Champs V2 (optionnels — undefined = jouet non encore migré)
   category_ids?: string[]
   studio_ids?: string[]
-  license_ids?: string[]
   franchise_ids?: string[]
   character_ids?: string[]
   location_ids?: string[]
@@ -117,13 +116,6 @@ export type Studio = ReferentialEntity & {
   children?: Studio[]
 }
 
-export type License = ReferentialEntity & {
-  description: string | null
-  parent_license_id: string | null
-  aliases: string[]
-  created_at: string
-}
-
 export type Franchise = ReferentialEntity & {
   description: string | null
   parent_franchise_id: string | null
@@ -147,10 +139,10 @@ export type Location = ReferentialEntity & {
 }
 
 /** Toutes les entités de référentiel sous un type union */
-export type AnyReferentialEntity = CategoryV2 | Studio | License | Franchise | Character | Location
+export type AnyReferentialEntity = CategoryV2 | Studio | Franchise | Character | Location
 
 /** Clé d'entité de référentiel — utilisée pour identifier le type dans les APIs */
-export type ReferentialEntityKey = 'category' | 'studio' | 'license' | 'franchise' | 'character' | 'location'
+export type ReferentialEntityKey = 'category' | 'studio' | 'franchise' | 'character' | 'location'
 
 /** Résultat d'une suggestion d'auto-complétion croisée */
 export type ReferentialSuggestion = {
@@ -166,7 +158,6 @@ export type ReferentialSuggestion = {
 export type ToyWithReferentials = Toy & {
   categories?: CategoryV2[]
   studios?: Studio[]
-  licenses?: License[]
   franchises?: Franchise[]
   characters?: Character[]
   locations?: Location[]

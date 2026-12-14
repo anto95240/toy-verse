@@ -8,7 +8,6 @@ const FIELD_EXAMPLES: Record<string, { label: string; example: string }> = {
   franchise: { label: "Univers", example: "Star Wars, Marvel…" },
   characters: { label: "Personnage", example: "Luke Skywalker" },
   studio: { label: "Fabricant", example: "Hasbro, Bandai…" },
-  license: { label: "Licence", example: "Disney, Lucasfilm…" },
   taille: { label: "Échelle", example: "1/43, 18 cm…" },
   location: { label: "Lieu d'achat", example: "Disneyland, magasin…" },
 };

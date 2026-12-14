@@ -32,14 +32,11 @@ export type ToyAnalysis = {
   themeName?: string;
   profileLabel?: string | null;
   customFieldsDef?: any[];
-  storedLicense?: { id: string; name: string } | null;
   storedFranchise?: { id: string; name: string } | null;
-  licenseFranchise?: { id: string; name: string } | null;
   status: "auto-migrable" | "needs-review" | "unresolved" | "migrated";
   v2_data?: {
     category_ids: { id: string; name: string }[];
     studio_ids: { id: string; name: string }[];
-    license_ids: { id: string; name: string }[];
     franchise_ids: { id: string; name: string }[];
     character_ids: { id: string; name: string }[];
     location_ids: { id: string; name: string }[];
@@ -75,34 +72,9 @@ export type MigrationForm = {
   taille: string | null;
 };
 
-function normName(value: string | null | undefined): string {
-  return (value || "")
-    .toLowerCase()
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .trim();
+function storedFranchiseOf(toy: ToyAnalysis) {
+  return toy.v2_data?.franchise_ids?.[0] || toy.storedFranchise || null;
 }
-
-function storedOf(toy: ToyAnalysis) {
-  const license = toy.v2_data?.license_ids?.[0] || toy.storedLicense || null;
-  const franchise = toy.v2_data?.franchise_ids?.[0] || toy.storedFranchise || null;
-  return { license, franchise };
-}
-
-function franchiseItemFromLicense(toy: ToyAnalysis): SmartSelectItem | null {
-  const { license } = storedOf(toy);
-  if (!license?.name) return null;
-  if (toy.licenseFranchise) {
-    return { id: toy.licenseFranchise.id, name: toy.licenseFranchise.name, slug: "" };
-  }
-  return { id: `new:${license.name}`, name: license.name, slug: "" };
-}
-
-export type FranchiseConflict = {
-  existing: SmartSelectItem;
-  fromLicense: SmartSelectItem;
-  licenseName: string;
-};
 
 function foldName(value: string): string {
   return value.toLowerCase().normalize("NFD").replace(/\p{Diacritic}/gu, "").trim();
@@ -161,9 +133,6 @@ export function useMigration() {
   const [isBulkPending, setBulkPending]     = useState(false);
   const [applied, setApplied]               = useState<Set<string>>(new Set());
   const [notification, setNotification]     = useState<{ type: "success" | "error" | "info"; message: string } | null>(null);
-  const [franchisePick, setFranchisePick]   = useState<Record<string, "keep" | "license" | "manual">>({});
-  const franchisePickRef = useRef(franchisePick);
-  franchisePickRef.current = franchisePick;
   const [statusFilter, setStatusFilter]     = useState<ToyAnalysis["status"] | "all">("needs-review");
   const [themeFilter, setThemeFilter]       = useState<string | "all">("all");
   const studioCache = useRef(new Map<string, SmartSelectItem>());
@@ -240,12 +209,7 @@ export function useMigration() {
           if (idx !== -1) {
             // Fusion des suggestions
             const existing = [...toys[idx].suggestions];
-            const incoming = data.suggestions.map((s: any) =>
-              s.entityType === "license"
-                ? { ...s, entityType: "franchise", id: `new:${s.name}` }
-                : s
-            );
-            incoming.forEach((s: any) => {
+            data.suggestions.forEach((s: any) => {
               const eIdx = existing.findIndex(e => e.entityType === s.entityType && e.id === s.id);
               if (eIdx !== -1) {
                 if (s.confidence > existing[eIdx].confidence) {
@@ -298,8 +262,8 @@ export function useMigration() {
               if (s.entityType === "studio" && !resolveManufacturerProfile(toy.themeName || "", toy.profileLabel).forcedStudioName && !next._v2_studio) {
                 next._v2_studio = item;
               }
-              if ((s.entityType === "franchise" || s.entityType === "license") && !next._v2_franchise) {
-                next._v2_franchise = s.entityType === "license" ? { id: `new:${s.name}`, name: s.name, slug: "" } : item;
+              if (s.entityType === "franchise" && !next._v2_franchise) {
+                next._v2_franchise = item;
               }
               if (s.entityType === "character" && !next._v2_characters.find(c => c.id === s.id)) {
                 next._v2_characters = [...next._v2_characters, item];
@@ -362,32 +326,6 @@ export function useMigration() {
     ? filteredToys.find((t) => t.toyId === selectedToyId) || null
     : null;
 
-  const franchiseConflict: FranchiseConflict | null = (() => {
-    if (!currentToy) return null;
-    const { license, franchise } = storedOf(currentToy);
-    const fromLicense = franchiseItemFromLicense(currentToy);
-    if (!license || !franchise || !fromLicense) return null;
-    if (normName(license.name) === normName(franchise.name)) return null;
-    return {
-      existing: { id: franchise.id, name: franchise.name, slug: "" },
-      fromLicense,
-      licenseName: license.name,
-    };
-  })();
-
-  const licenseNote = (() => {
-    if (!currentToy || franchiseConflict) return null;
-    const { license, franchise } = storedOf(currentToy);
-    if (!license) return null;
-    if (franchise && normName(franchise.name) === normName(license.name)) {
-      return `La licence « ${license.name} » est déjà la franchise. Elle sera retirée à l'enregistrement.`;
-    }
-    if (!franchise) {
-      return `La licence « ${license.name} » est reprise comme franchise. Elle sera retirée à l'enregistrement.`;
-    }
-    return null;
-  })();
-
   // Auto-sélection du premier jouet
   useEffect(() => {
     if (!selectedToyId && filteredToys.length > 0) {
@@ -441,20 +379,6 @@ export function useMigration() {
       }
     }
 
-    const { license, franchise } = storedOf(currentToy);
-    const fromLicense = franchiseItemFromLicense(currentToy);
-    const conflict =
-      !!license &&
-      !!franchise &&
-      normName(license.name) !== normName(franchise.name);
-    const pick = franchisePickRef.current[currentToy.toyId];
-    if (conflict && fromLicense && franchise) {
-      if (pick === "license") newForm._v2_franchise = fromLicense;
-      else if (franchise) newForm._v2_franchise = { id: franchise.id, name: franchise.name, slug: "" };
-    } else if (!newForm._v2_franchise && fromLicense) {
-      newForm._v2_franchise = fromLicense;
-    }
-
     const forced = resolveManufacturerProfile(currentToy.themeName || "", currentToy.profileLabel);
     if (forced.forcedStudioCandidates?.length) {
       const enforced = enforceManufacturerSuggestions(
@@ -470,17 +394,7 @@ export function useMigration() {
   }, [currentToy]);
 
   function updateField<K extends keyof MigrationForm>(field: K, value: MigrationForm[K]) {
-    if (field === "_v2_franchise" && currentToy) {
-      setFranchisePick((prev) => ({ ...prev, [currentToy.toyId]: "manual" }));
-    }
     setForm((prev) => ({ ...prev, [field]: value }));
-  }
-
-  function chooseFranchise(which: "keep" | "license") {
-    if (!currentToy || !franchiseConflict) return;
-    const item = which === "keep" ? franchiseConflict.existing : franchiseConflict.fromLicense;
-    setFranchisePick((prev) => ({ ...prev, [currentToy.toyId]: which }));
-    setForm((prev) => ({ ...prev, _v2_franchise: item }));
   }
 
   function applySuggestions() {
@@ -514,10 +428,6 @@ export function useMigration() {
     if (!currentToy) return;
     if (!form._v2_category) {
       notify("error", "❌ La catégorie est requise");
-      return;
-    }
-    if (franchiseConflict && !franchisePick[currentToy.toyId]) {
-      notify("error", "Choisis la franchise à conserver : l'actuelle, ou celle reprise de la licence");
       return;
     }
     startTransition(async () => {
@@ -586,12 +496,9 @@ export function useMigration() {
     setBulkPending(true);
     let successCount = 0;
     let errorCount = 0;
-    let skippedChoice = 0;
 
     for (const toy of toProcess) {
-      const { license, franchise } = storedOf(toy);
-      const namesDiffer = !!license && !!franchise && normName(license.name) !== normName(franchise.name);
-      if (namesDiffer) { skippedChoice++; continue; }
+      const franchise = storedFranchiseOf(toy);
 
       const certains = toy.suggestions.filter((s) => s.level === "CERTAIN");
       const categoryIds = [
@@ -601,10 +508,7 @@ export function useMigration() {
       if (categoryIds.length === 0) { errorCount++; continue; }
 
       const franchiseIds = certains.filter((s) => s.entityType === "franchise").map((s) => s.id);
-      if (franchiseIds.length === 0 && license && !franchise) {
-        const carried = franchiseItemFromLicense(toy);
-        if (carried) franchiseIds.push(carried.id);
-      } else if (franchise && franchiseIds.length === 0) {
+      if (franchise && franchiseIds.length === 0) {
         franchiseIds.push(franchise.id);
       }
 
@@ -638,11 +542,10 @@ export function useMigration() {
     setSelectedToyIds(new Set());
     setBulkPending(false);
 
-    const choiceNote = skippedChoice > 0 ? ` · ${skippedChoice} laissé(s) de côté (licence et franchise différentes)` : "";
     if (errorCount === 0) {
-      notify("success", `✅ ${successCount} jouet(s) migré(s) avec succès${choiceNote}`);
+      notify("success", `✅ ${successCount} jouet(s) migré(s) avec succès`);
     } else {
-      notify("info", `✅ ${successCount} succès / ❌ ${errorCount} erreur(s)${choiceNote}`);
+      notify("info", `✅ ${successCount} succès / ❌ ${errorCount} erreur(s)`);
     }
   }
 
@@ -720,10 +623,6 @@ export function useMigration() {
     deselectAll,
     form,
     updateField,
-    franchiseConflict,
-    franchisePick: currentToy ? franchisePick[currentToy.toyId] : undefined,
-    chooseFranchise,
-    licenseNote,
     isPending,
     isBulkPending,
     notification,

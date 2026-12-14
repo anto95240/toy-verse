@@ -7,7 +7,7 @@
  * Utilisé par le composant SmartSelect pour l'autocomplete.
  *
  * Paramètres :
- *   entity  : "category" | "studio" | "license" | "franchise" | "character" | "location"
+ *   entity  : "category" | "studio" | "franchise" | "character" | "location"
  *   q       : texte de recherche (min 1 caractère)
  *   limit   : nombre max de résultats (défaut: 10, max: 20)
  */
@@ -20,7 +20,6 @@ import type { ReferentialEntityKey } from "@/types/theme"
 const VALID_ENTITIES: ReferentialEntityKey[] = [
   "category",
   "studio",
-  "license",
   "franchise",
   "character",
   "location",

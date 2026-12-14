@@ -168,7 +168,7 @@ export default function HomePageClient({
                         </span>
                       </div>
                       <p className="text-xs text-muted-foreground truncate">
-                        Franchise, licence, studio, catégorie…
+                        Franchise, studio, catégorie, personnage…
                       </p>
                     </div>
                   </div>

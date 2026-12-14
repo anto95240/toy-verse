@@ -50,7 +50,7 @@ export default function MigrationPage() {
     report, loading, error,
     selectedToyId, setSelectedToyId,
     selectedToyIds, toggleSelectToy, selectAll, deselectAll,
-    form, updateField, franchiseConflict, franchisePick, chooseFranchise, licenseNote,
+    form, updateField,
     isPending, isBulkPending,
     notification, statusFilter, setStatusFilter, themeFilter, setThemeFilter,
     filteredToys, currentToy,
@@ -622,35 +622,6 @@ export default function MigrationPage() {
                         onChange={(item) => updateField("_v2_franchise", item)}
                         disabled={isPending}
                       />
-                      {franchiseConflict && (
-                        <div className="rounded-lg border border-amber-400/30 bg-amber-500/10 p-2.5 space-y-2">
-                          <p className="text-[11px] text-amber-200 leading-snug">
-                            Licence « {franchiseConflict.licenseName} » et franchise « {franchiseConflict.existing.name} » diffèrent. Laquelle garder comme franchise ?
-                          </p>
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              disabled={isPending}
-                              onClick={() => chooseFranchise("keep")}
-                              className={`px-2.5 py-1 rounded-lg border text-[11px] ${franchisePick === "keep" ? "border-amber-300 bg-amber-400/20 text-amber-100" : "border-white/15 text-gray-300"}`}
-                            >
-                              {franchiseConflict.existing.name}
-                            </button>
-                            <button
-                              type="button"
-                              disabled={isPending}
-                              onClick={() => chooseFranchise("license")}
-                              className={`px-2.5 py-1 rounded-lg border text-[11px] ${franchisePick === "license" ? "border-amber-300 bg-amber-400/20 text-amber-100" : "border-white/15 text-gray-300"}`}
-                            >
-                              {franchiseConflict.fromLicense.name}
-                              <span className="text-amber-200/70"> · licence</span>
-                            </button>
-                          </div>
-                        </div>
-                      )}
-                      {licenseNote && (
-                        <p className="text-[11px] text-amber-200/90 leading-snug">{licenseNote}</p>
-                      )}
                     </div>
                   </div>
 

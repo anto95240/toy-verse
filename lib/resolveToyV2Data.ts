@@ -9,7 +9,6 @@ export async function resolveV2DataForToys<T extends Toy>(
   const allCategoryIds = new Set<string>();
   const allStudioIds = new Set<string>();
   const allFranchiseIds = new Set<string>();
-  const allLicenseIds = new Set<string>();
   const allCharacterIds = new Set<string>();
   const allLocationIds = new Set<string>();
 
@@ -17,7 +16,6 @@ export async function resolveV2DataForToys<T extends Toy>(
     (toy.category_ids || []).filter(Boolean).forEach((id) => allCategoryIds.add(id));
     (toy.studio_ids || []).filter(Boolean).forEach((id) => allStudioIds.add(id));
     (toy.franchise_ids || []).filter(Boolean).forEach((id) => allFranchiseIds.add(id));
-    (toy.license_ids || []).filter(Boolean).forEach((id) => allLicenseIds.add(id));
     (toy.character_ids || []).filter(Boolean).forEach((id) => allCharacterIds.add(id));
     (toy.location_ids || []).filter(Boolean).forEach((id) => allLocationIds.add(id));
   }
@@ -26,7 +24,6 @@ export async function resolveV2DataForToys<T extends Toy>(
     allCategoryIds.size > 0 ||
     allStudioIds.size > 0 ||
     allFranchiseIds.size > 0 ||
-    allLicenseIds.size > 0 ||
     allCharacterIds.size > 0 ||
     allLocationIds.size > 0;
 
@@ -40,7 +37,6 @@ export async function resolveV2DataForToys<T extends Toy>(
         category_ids: Array.from(allCategoryIds),
         studio_ids: Array.from(allStudioIds),
         franchise_ids: Array.from(allFranchiseIds),
-        license_ids: Array.from(allLicenseIds),
         character_ids: Array.from(allCharacterIds),
         location_ids: Array.from(allLocationIds),
       }),
@@ -55,7 +51,6 @@ export async function resolveV2DataForToys<T extends Toy>(
     const catMap = toMap(resolved.categories);
     const stuMap = toMap(resolved.studios);
     const fraMap = toMap(resolved.franchises);
-    const licMap = toMap(resolved.licenses);
     const charMap = toMap(resolved.characters);
     const locMap = toMap(resolved.locations);
 
@@ -63,7 +58,6 @@ export async function resolveV2DataForToys<T extends Toy>(
       const categoryIds = (toy.category_ids || []).filter(Boolean);
       const studioIds = (toy.studio_ids || []).filter(Boolean);
       const franchiseIds = (toy.franchise_ids || []).filter(Boolean);
-      const licenseIds = (toy.license_ids || []).filter(Boolean);
       const characterIds = (toy.character_ids || []).filter(Boolean);
       const locationIds = (toy.location_ids || []).filter(Boolean);
 
@@ -75,7 +69,6 @@ export async function resolveV2DataForToys<T extends Toy>(
           category_ids: categoryIds.map((id) => catMap.get(id)).filter(Boolean),
           studio_ids: studioIds.map((id) => stuMap.get(id)).filter(Boolean),
           franchise_ids: franchiseIds.map((id) => fraMap.get(id)).filter(Boolean),
-          license_ids: licenseIds.map((id) => licMap.get(id)).filter(Boolean),
           character_ids: characterIds.map((id) => charMap.get(id)).filter(Boolean),
           location_ids: locationIds.map((id) => locMap.get(id)).filter(Boolean),
         },

@@ -7,7 +7,6 @@ import { pickByNameOrAlias, searchReferential } from "@/lib/supabase/referential
 const TABLE_MAP: Record<ReferentialEntityKey, string> = {
   category:  "categories_v2",
   studio:    "studios",
-  license:   "licenses",
   franchise: "franchises",
   character: "characters",
   location:  "locations",
@@ -16,14 +15,13 @@ const TABLE_MAP: Record<ReferentialEntityKey, string> = {
 const PARENT_FIELD_MAP: Record<ReferentialEntityKey, string | null> = {
   category:  "parent_id",
   studio:    "parent_studio_id",
-  license:   "parent_license_id",
   franchise: "parent_franchise_id",
   character: null,
   location:  "parent_location_id",
 };
 
 /** Tables qui ont une colonne `aliases`. Personnage et lieu n'en ont pas. */
-const HAS_ALIASES = new Set<ReferentialEntityKey>(["category", "studio", "license", "franchise"]);
+const HAS_ALIASES = new Set<ReferentialEntityKey>(["category", "studio", "franchise"]);
 
 function generateSlug(name: string): string {
   return name
@@ -36,7 +34,7 @@ function generateSlug(name: string): string {
 
 function generateId(entityType: ReferentialEntityKey, slug: string): string {
   const prefixMap: Record<ReferentialEntityKey, string> = {
-    category: "cat", studio: "studio", license: "license",
+    category: "cat", studio: "studio",
     franchise: "franchise", character: "char", location: "location",
   };
   const random = Math.random().toString(36).slice(2, 6);
@@ -75,7 +73,7 @@ export async function POST(req: Request) {
     const slug = rawSlug || `item-${Date.now().toString(36)}`;
     const id = generateId(body.entityType, slug);
 
-    // Admin : les lieux / franchises / personnages / licences
+    // Admin : les lieux / franchises / personnages
     // ne sont pas insérables ni listables via le client utilisateur (RLS).
     const db = createSupabaseAdmin();
 

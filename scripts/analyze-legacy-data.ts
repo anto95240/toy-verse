@@ -34,7 +34,7 @@ const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY)
 // =============================================================================
 
 type MatchEntry = {
-  entityType: "category" | "studio" | "license" | "franchise" | "character" | "location"
+  entityType: "category" | "studio" | "franchise" | "character" | "location"
   id: string
   name: string
   confidence: number

@@ -21,7 +21,6 @@ export interface FiltersV2 {
   // Dimensions V2 (par ID)
   categoryIds:  string[]
   studioIds:    string[]
-  licenseIds:   string[]
   franchiseIds: string[]
   characterIds: string[]
   locationIds:  string[]
@@ -44,7 +43,6 @@ export interface FiltersV2 {
 export interface FilterCountsV2 {
   categories:  Record<string, number>
   studios:     Record<string, number>
-  licenses:    Record<string, number>
   franchises:  Record<string, number>
   characters:  Record<string, number>
   locations:   Record<string, number>
@@ -58,7 +56,6 @@ export interface FilterCountsV2 {
 export const DEFAULT_FILTERS_V2: FiltersV2 = {
   categoryIds:    [],
   studioIds:      [],
-  licenseIds:     [],
   franchiseIds:   [],
   characterIds:   [],
   locationIds:    [],
@@ -175,7 +172,6 @@ export async function computeFacetCountsV2(
   const counts: FilterCountsV2 = {
     categories:    {},
     studios:       {},
-    licenses:      {},
     franchises:    {},
     characters:    {},
     locations:     {},
@@ -194,10 +190,6 @@ export async function computeFacetCountsV2(
     // Studios
     for (const id of (toy.studio_ids ?? [])) {
       counts.studios[id] = (counts.studios[id] ?? 0) + 1
-    }
-    // Licences
-    for (const id of (toy.license_ids ?? [])) {
-      counts.licenses[id] = (counts.licenses[id] ?? 0) + 1
     }
     // Franchises
     for (const id of (toy.franchise_ids ?? [])) {

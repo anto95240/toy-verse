@@ -19,7 +19,6 @@ interface SmartSelectDropdownProps {
 const entityLabels: Record<ReferentialEntityKey, string> = {
   category: "catégorie",
   studio: "studio",
-  license: "licence",
   franchise: "franchise",
   character: "personnage",
   location: "lieu",
