@@ -37,7 +37,6 @@ type ToyLike = {
     category_ids?: { id: string; name: string }[];
     studio_ids?: { id: string; name: string }[];
     franchise_ids?: { id: string; name: string }[];
-    license_ids?: { id: string; name: string }[];
     character_ids?: { id: string; name: string }[];
     location_ids?: { id: string; name: string }[];
   };
@@ -49,7 +48,6 @@ function resolveToyFields(toy: ToyLike) {
   const sub = v2?.category_ids?.[1];
   const stu = v2?.studio_ids?.[0];
   const fra = v2?.franchise_ids?.[0];
-  const lic = v2?.license_ids?.[0];
   const loc = v2?.location_ids?.[0];
   const chars = (v2?.character_ids ?? []).filter((c) => c?.name);
 
@@ -62,8 +60,6 @@ function resolveToyFields(toy: ToyLike) {
     studioId: stu?.id || toy.studio || null,
     franchise: fra?.name || null,
     franchiseId: fra?.id || null,
-    license: lic?.name || null,
-    licenseId: lic?.id || null,
     characters: chars.map((c) => c.name),
     characterItems: chars,
     location: loc?.name || null,
@@ -160,16 +156,6 @@ export const ToyCategories = ({
           {
             text: fields.franchise,
             href: linkFor("franchise", fields.franchiseId, fields.franchise),
-          },
-        ],
-      });
-    } else if (key === "license" && fields.license) {
-      parts.push({
-        text: fields.license,
-        links: [
-          {
-            text: fields.license,
-            href: linkFor("license", fields.licenseId, fields.license),
           },
         ],
       });

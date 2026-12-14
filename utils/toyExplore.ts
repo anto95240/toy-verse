@@ -18,11 +18,6 @@ export const EXPLORE_ENTITY_META: Record<
     plural: "Franchises",
     badgeClass: "bg-indigo-500/15 text-indigo-700 dark:text-indigo-300 border-indigo-500/30",
   },
-  license: {
-    label: "Licence",
-    plural: "Licences",
-    badgeClass: "bg-violet-500/15 text-violet-700 dark:text-violet-300 border-violet-500/30",
-  },
   studio: {
     label: "Studio / Fabricant",
     plural: "Studios / Fabricants",
@@ -47,7 +42,6 @@ export const EXPLORE_ENTITY_META: Record<
 
 export const EXPLORE_ENTITY_ORDER: ExploreEntityType[] = [
   "franchise",
-  "license",
   "studio",
   "category",
   "character",
@@ -59,7 +53,6 @@ export function parseExploreEntity(
 ): ExploreEntityType | "all" {
   if (
     value === "franchise" ||
-    value === "license" ||
     value === "studio" ||
     value === "category" ||
     value === "character" ||
@@ -74,7 +67,6 @@ type V2Item = { id?: string; name?: string };
 type V2Data = {
   category_ids?: V2Item[];
   studio_ids?: V2Item[];
-  license_ids?: V2Item[];
   franchise_ids?: V2Item[];
   character_ids?: V2Item[];
   location_ids?: V2Item[];
@@ -106,9 +98,6 @@ function getToyEntitiesForType(
         items.push({ id: toy.studio.trim(), name: toy.studio.trim() });
       }
       break;
-    case "license":
-      pushV2(v2?.license_ids);
-      break;
     case "franchise":
       pushV2(v2?.franchise_ids);
       break;
@@ -124,7 +113,7 @@ function getToyEntitiesForType(
 }
 
 /**
- * Construit la liste dédupliquée des entités (franchises, licences, studios, catégories, personnages, lieux)
+ * Construit la liste dédupliquée des entités (franchises, studios, catégories, personnages, lieux)
  * présentes dans les jouets de l'utilisateur, avec le nombre de jouets par entité.
  */
 export function collectExploreEntities(toys: Toy[]): ExploreEntityOption[] {

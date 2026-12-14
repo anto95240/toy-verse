@@ -13,7 +13,6 @@ function countFilledReferentials(form: ToyFormValues): number {
   if (form._v2_subcategory) n++;
   if (form._v2_studio) n++;
   if (form._v2_franchise) n++;
-  if (form._v2_license) n++;
   if (form._v2_location) n++;
   if (form._v2_characters.length > 0) n++;
   if (form.numero) n++;
@@ -47,7 +46,6 @@ export function useToyForm(
   const hasV2Data =
     form._v2_subcategory ||
     form._v2_studio ||
-    form._v2_license ||
     form._v2_franchise ||
     form._v2_characters.length > 0 ||
     form._v2_location;
@@ -90,7 +88,6 @@ export function useToyForm(
             if (s.entityType === "studio" && profile.forcedStudioName) return false;
             if (s.entityType === "franchise" && form._v2_franchise?.id === s.item.id) return false;
             if (s.entityType === "studio" && form._v2_studio?.id === s.item.id) return false;
-            if (s.entityType === "license" && form._v2_license?.id === s.item.id) return false;
             return true;
           });
         if (newSuggestions.length > 0) {
@@ -140,7 +137,6 @@ export function useToyForm(
               subcategory: form._v2_subcategory?.name || null,
               studio: form._v2_studio?.name || null,
               franchise: form._v2_franchise?.name || null,
-              license: form._v2_license?.name || null,
               location: form._v2_location?.name || null,
               characters: form._v2_characters.map((c) => c.name),
               numero: form.numero || null,
@@ -176,9 +172,6 @@ export function useToyForm(
               } else if (s.entityType === "franchise" && !next._v2_franchise) {
                 next._v2_franchise = item;
                 autoApplied.add(`${s.entityType}-${s.id}`);
-              } else if (s.entityType === "license" && !next._v2_license) {
-                next._v2_license = item;
-                autoApplied.add(`${s.entityType}-${s.id}`);
               } else if (s.entityType === "location" && !next._v2_location) {
                 next._v2_location = item;
                 autoApplied.add(`${s.entityType}-${s.id}`);
@@ -198,7 +191,6 @@ export function useToyForm(
                 (s.entityType === "category" && form._v2_category?.id === s.id) ||
                 (s.entityType === "studio" && form._v2_studio?.id === s.id) ||
                 (s.entityType === "franchise" && form._v2_franchise?.id === s.id) ||
-                (s.entityType === "license" && form._v2_license?.id === s.id) ||
                 (s.entityType === "location" && form._v2_location?.id === s.id) ||
                 (s.entityType === "character" && form._v2_characters.some((c) => c.id === s.id));
               if (isSelected) return;
@@ -276,9 +268,6 @@ export function useToyForm(
         break;
       case "studio":
         updateField("_v2_studio", item);
-        break;
-      case "license":
-        updateField("_v2_license", item);
         break;
       case "location":
         updateField("_v2_location", item);

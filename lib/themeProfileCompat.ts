@@ -11,20 +11,48 @@
 import type { ThemeProfile, FieldKey } from "@/lib/themeProfile";
 import type { ThemeProfileDB } from "@/app/actions/themeProfiles";
 
+const VALID_FIELD_KEYS = new Set<string>([
+  "numero",
+  "nb_pieces",
+  "subcategory",
+  "franchise",
+  "characters",
+  "studio",
+  "taille",
+  "location",
+]);
+
+function filterFields(fields: string[] | null | undefined): FieldKey[] {
+  return (fields ?? []).filter((f): f is FieldKey => VALID_FIELD_KEYS.has(f));
+}
+
+function filterFieldRecord(
+  record: Record<string, string> | null | undefined
+): Partial<Record<FieldKey, string>> {
+  const out: Partial<Record<FieldKey, string>> = {};
+  for (const [k, v] of Object.entries(record ?? {})) {
+    if (VALID_FIELD_KEYS.has(k)) {
+      out[k as FieldKey] = v;
+    }
+  }
+  return out;
+}
+
 /**
  * Convertit un ThemeProfileDB (base de données) vers le format ThemeProfile
  * utilisé par ToyForm et useToyForm.
+ * Filtre les clés obsolètes (ex. "license") pouvant encore exister dans les profils en base.
  */
 export function dbProfileToThemeProfile(db: ThemeProfileDB): ThemeProfile {
   return {
     id:                  db.id,
     label:               db.label,
     emoji:               db.emoji,
-    primaryFields:       (db.primary_fields ?? []) as FieldKey[],
-    detailsFirstFields:  (db.details_first_fields ?? []) as FieldKey[],
-    hiddenFields:        (db.hidden_fields ?? []) as FieldKey[],
-    fieldLabels:         (db.field_labels ?? {}) as Partial<Record<FieldKey, string>>,
-    fieldPlaceholders:   (db.field_placeholders ?? {}) as Partial<Record<FieldKey, string>>,
+    primaryFields:       filterFields(db.primary_fields),
+    detailsFirstFields:  filterFields(db.details_first_fields),
+    hiddenFields:        filterFields(db.hidden_fields),
+    fieldLabels:         filterFieldRecord(db.field_labels),
+    fieldPlaceholders:   filterFieldRecord(db.field_placeholders),
     suggestedCategoryNames: db.suggested_category_names ?? [],
     hint:                db.hint ?? undefined,
     autoOpenDetails:     db.auto_open_details,

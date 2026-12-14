@@ -16,15 +16,30 @@ export function useBottomNav() {
   const isActive = (path: string) => pathname === path;
 
   useEffect(() => {
-    if (isThemesOpen && themes.length === 0) {
-      supabase
-        .from("themes")
-        .select("id, name")
-        .order("name")
-        .then(({ data }) => {
-          if (data) setThemes(data as any);
-        });
-    }
+    if (!isThemesOpen || themes.length > 0) return;
+
+    let cancelled = false;
+    type ThemeWithToys = Theme & { toys?: { count: number }[] };
+
+    supabase
+      .from("themes")
+      .select("id, name, created_at, toys(count)")
+      .order("created_at", { ascending: false })
+      .returns<ThemeWithToys[]>()
+      .then(({ data }) => {
+        if (cancelled || !data) return;
+        const sorted = data
+          .map((theme) => ({
+            ...theme,
+            toys_count: theme.toys?.[0]?.count ?? 0,
+          }))
+          .sort((a, b) => b.toys_count - a.toys_count);
+        setThemes(sorted);
+      });
+
+    return () => {
+      cancelled = true;
+    };
   }, [isThemesOpen, themes.length, supabase]);
 
   const handleAddClick = () => {

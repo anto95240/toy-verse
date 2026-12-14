@@ -17,7 +17,7 @@ interface SmartSelectMultiProps {
 }
 
 const entityLabels: Record<ReferentialEntityKey, string> = {
-  category: "catégorie", studio: "studio", license: "licence",
+  category: "catégorie", studio: "studio",
   franchise: "franchise", character: "personnage", location: "lieu",
 };
 

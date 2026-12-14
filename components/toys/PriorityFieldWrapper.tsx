@@ -22,7 +22,6 @@ const SKIP_LABELS: Record<FieldKey, string> = {
   franchise:   "Je ne connais pas la franchise",
   characters:  "Je ne connais pas le(s) personnage(s)",
   studio:      "Je ne connais pas le studio",
-  license:     "Je ne connais pas la licence",
   taille:      "Je ne connais pas la taille",
   location:    "Je ne connais pas le lieu d'achat",
 };

@@ -225,46 +225,6 @@ export type Database = {
           }
         ]
       }
-      licenses: {
-        Row: {
-          id: string
-          name: string
-          slug: string
-          description: string | null
-          parent_license_id: string | null
-          active: boolean
-          aliases: string[]
-          created_at: string
-        }
-        Insert: {
-          id: string
-          name: string
-          slug: string
-          description?: string | null
-          parent_license_id?: string | null
-          active?: boolean
-          aliases?: string[]
-          created_at?: string
-        }
-        Update: {
-          id?: string
-          name?: string
-          slug?: string
-          description?: string | null
-          parent_license_id?: string | null
-          active?: boolean
-          aliases?: string[]
-          created_at?: string
-        }
-        Relationships: [
-          {
-            foreignKeyName: "licenses_parent_license_id_fkey"
-            columns: ["parent_license_id"]
-            referencedRelation: "licenses"
-            referencedColumns: ["id"]
-          }
-        ]
-      }
       franchises: {
         Row: {
           id: string
@@ -394,15 +354,6 @@ export type Database = {
         Relationships: [
           { foreignKeyName: "toy_studios_toy_id_fkey"; columns: ["toy_id"]; referencedRelation: "toys"; referencedColumns: ["id"] },
           { foreignKeyName: "toy_studios_studio_id_fkey"; columns: ["studio_id"]; referencedRelation: "studios"; referencedColumns: ["id"] }
-        ]
-      }
-      toy_licenses: {
-        Row: { toy_id: string; license_id: string }
-        Insert: { toy_id: string; license_id: string }
-        Update: { toy_id?: string; license_id?: string }
-        Relationships: [
-          { foreignKeyName: "toy_licenses_toy_id_fkey"; columns: ["toy_id"]; referencedRelation: "toys"; referencedColumns: ["id"] },
-          { foreignKeyName: "toy_licenses_license_id_fkey"; columns: ["license_id"]; referencedRelation: "licenses"; referencedColumns: ["id"] }
         ]
       }
       toy_franchises: {

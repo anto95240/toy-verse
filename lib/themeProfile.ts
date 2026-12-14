@@ -20,7 +20,6 @@ export type FieldKey =
   | "franchise"   // Franchise / univers
   | "characters"  // Personnage(s)
   | "studio"      // Studio / fabricant / éditeur
-  | "license"     // Licence (ex: Disney, Marvel)
   | "taille"      // Taille / dimensions
   | "location";   // Lieu d'achat / provenance
 
@@ -186,7 +185,7 @@ const PROFILES: Record<string, ThemeProfile> = {
     id: "lego",
     label: "Lego",
     primaryFields: ["numero", "nb_pieces", "subcategory", "franchise"],
-    detailsFirstFields: ["license", "location"],
+    detailsFirstFields: ["location"],
     hiddenFields: ["studio", "taille", "characters"],
     autoOpenDetails: false,
     forcedStudioName: "The LEGO Group",
@@ -196,13 +195,11 @@ const PROFILES: Record<string, ThemeProfile> = {
       nb_pieces: "Nombre de pièces",
       subcategory: "Thème LEGO",
       franchise: "Franchise",
-      license: "Licence",
       location: "Lieu d'achat",
     },
     fieldPlaceholders: {
       subcategory: "Star Wars, Marvel, Icons, City, Technic…",
       franchise: "Univers : Star Wars, Marvel, Harry Potter, DC…",
-      license: "Disney, Lucasfilm, Warner…",
     },
     suggestedCategoryNames: ["Lego", "Construction"],
     suggestedSubcategoryNames: [
@@ -234,18 +231,18 @@ const PROFILES: Record<string, ThemeProfile> = {
     id: "puzzle",
     label: "Puzzle",
     primaryFields: ["nb_pieces", "studio"],
-    detailsFirstFields: ["license", "location"],
-    hiddenFields: ["numero", "characters", "franchise", "taille"],
+    detailsFirstFields: ["franchise", "location"],
+    hiddenFields: ["numero", "characters", "taille"],
     autoOpenDetails: false,
     fieldLabels: {
       nb_pieces: "Nombre de pièces",
       studio: "Éditeur / Fabricant",
-      license: "Licence / Visuel",
+      franchise: "Univers / Visuel",
       location: "Lieu d'achat",
     },
     fieldPlaceholders: {
       studio: "Ravensburger, Nathan, Clementoni…",
-      license: "Disney, Star Wars, Paysage…",
+      franchise: "Disney, Star Wars, Paysage…",
     },
     suggestedCategoryNames: ["Puzzle"],
     hint: "Essentiels : nombre de pièces et éditeur.",
@@ -256,7 +253,7 @@ const PROFILES: Record<string, ThemeProfile> = {
     id: "pop",
     label: "Funko Pop",
     primaryFields: ["numero", "characters", "franchise", "subcategory"],
-    detailsFirstFields: ["license", "location"],
+    detailsFirstFields: ["location"],
     hiddenFields: ["nb_pieces", "taille", "studio"],
     autoOpenDetails: false,
     forcedStudioName: "Funko",
@@ -266,14 +263,12 @@ const PROFILES: Record<string, ThemeProfile> = {
       franchise: "Univers / Série",
       characters: "Personnage représenté",
       subcategory: "Sous-catégorie",
-      license: "Licence",
       location: "Lieu d'achat",
     },
     fieldPlaceholders: {
       franchise: "Marvel, Star Wars, Disney…",
       characters: "Iron Man, Baby Yoda, Elsa…",
       subcategory: "Herbivore, Carnivore, Transformers…",
-      license: "Avengers, Mandalorian, Frozen…",
     },
     suggestedCategoryNames: ["Funko Pop", "Figurine à collectionner"],
     hint: "Essentiels : numéro #, personnage et univers. Le fabricant Funko est enregistré automatiquement.",
@@ -284,7 +279,7 @@ const PROFILES: Record<string, ThemeProfile> = {
     id: "figurine",
     label: "Figurine",
     primaryFields: ["franchise", "characters", "subcategory"],
-    detailsFirstFields: ["studio", "license", "location"],
+    detailsFirstFields: ["studio", "location"],
     hiddenFields: ["numero", "nb_pieces", "taille"],
     autoOpenDetails: false,
     fieldLabels: {
@@ -309,7 +304,7 @@ const PROFILES: Record<string, ThemeProfile> = {
     label: "Autre jouet de construction",
     primaryFields: ["numero", "nb_pieces", "studio", "subcategory"],
     detailsFirstFields: ["franchise", "location"],
-    hiddenFields: ["taille", "characters", "license"],
+    hiddenFields: ["taille", "characters"],
     autoOpenDetails: false,
     fieldLabels: {
       numero: "Numéro de set / modèle",
@@ -334,7 +329,7 @@ const PROFILES: Record<string, ThemeProfile> = {
     label: "Playmobil",
     primaryFields: ["numero", "nb_pieces", "subcategory"],
     detailsFirstFields: ["franchise", "location"],
-    hiddenFields: ["characters", "studio", "license"],
+    hiddenFields: ["characters", "studio"],
     autoOpenDetails: false,
     forcedStudioName: "Playmobil",
     forcedStudioCandidates: ["Playmobil", "Playmobil GmbH"],
@@ -359,7 +354,7 @@ const PROFILES: Record<string, ThemeProfile> = {
     label: "Jeux de construction",
     primaryFields: ["subcategory", "studio", "numero"],
     detailsFirstFields: ["nb_pieces", "franchise", "location"],
-    hiddenFields: ["taille", "characters", "license"],
+    hiddenFields: ["taille", "characters"],
     autoOpenDetails: false,
     fieldLabels: {
       numero: "Numéro de modèle",
@@ -382,18 +377,19 @@ const PROFILES: Record<string, ThemeProfile> = {
     id: "puzzle3d",
     label: "Puzzle 3D",
     primaryFields: ["numero", "nb_pieces", "studio"],
-    detailsFirstFields: ["license", "location"],
-    hiddenFields: ["characters", "franchise", "taille"],
+    detailsFirstFields: ["franchise", "location"],
+    hiddenFields: ["characters", "taille"],
     autoOpenDetails: false,
     fieldLabels: {
       numero: "Numéro / Référence",
       nb_pieces: "Nombre de pièces",
       studio: "Éditeur / Fabricant",
+      franchise: "Univers / Franchise",
       location: "Lieu d'achat",
     },
     fieldPlaceholders: {
       studio: "Ravensburger, Wrebbit 3D…",
-      license: "Harry Potter, Game of Thrones…",
+      franchise: "Harry Potter, Game of Thrones…",
     },
     suggestedCategoryNames: ["Puzzle 3D", "Maquette"],
     hint: "Essentiels : référence, pièces et éditeur.",
@@ -403,25 +399,25 @@ const PROFILES: Record<string, ThemeProfile> = {
   vehicule: {
     id: "vehicule",
     label: "Véhicule / Modèle réduit",
-    primaryFields: ["numero", "studio", "subcategory"],
-    detailsFirstFields: ["franchise", "taille", "location"],
-    hiddenFields: ["nb_pieces", "characters", "license"],
+    primaryFields: ["numero", "studio", "subcategory", "franchise"],
+    detailsFirstFields: ["taille", "location"],
+    hiddenFields: ["nb_pieces", "characters"],
     autoOpenDetails: false,
     fieldLabels: {
       numero: "Numéro de série / Référence",
       subcategory: "Type de véhicule",
       studio: "Fabricant / Marque",
-      franchise: "Collection / Série",
+      franchise: "Univers / Franchise",
       taille: "Échelle (ex: 1/43)",
       location: "Lieu d'achat",
     },
     fieldPlaceholders: {
       subcategory: "Voiture, Camion, Moto, Avion…",
       studio: "Hot Wheels, Majorette, Matchbox…",
-      franchise: "Speed Champions, Fast & Furious…",
+      franchise: "Speed Champions, Fast & Furious, Cars…",
     },
     suggestedCategoryNames: ["Véhicule", "Modèle réduit", "Voiture"],
-    hint: "Essentiels : référence, marque et type de véhicule.",
+    hint: "Essentiels : référence, marque, type de véhicule et univers.",
   },
 
   // ── SOUVENIR ────────────────────────────────────────────────────────────────
@@ -430,7 +426,7 @@ const PROFILES: Record<string, ThemeProfile> = {
     label: "Souvenir / Voyage",
     primaryFields: ["subcategory", "location"],
     detailsFirstFields: [],
-    hiddenFields: ["numero", "nb_pieces", "studio", "license", "franchise", "characters", "taille"],
+    hiddenFields: ["numero", "nb_pieces", "studio", "franchise", "characters", "taille"],
     autoOpenDetails: false,
     fieldLabels: {
       location: "Lieu d'achat / provenance",
@@ -449,7 +445,7 @@ const PROFILES: Record<string, ThemeProfile> = {
     id: "default",
     label: "Par défaut",
     primaryFields: ["subcategory", "studio", "franchise"],
-    detailsFirstFields: ["numero", "nb_pieces", "characters", "license", "taille", "location"],
+    detailsFirstFields: ["numero", "nb_pieces", "characters", "taille", "location"],
     hiddenFields: [],
     autoOpenDetails: false,
     hint: "Renseignez d’abord la sous-catégorie, le studio et la franchise.",
@@ -560,6 +556,37 @@ export function applyManufacturerProfile(profile: ThemeProfile, themeName: strin
   const fromProfile = builtinProfileId(profile);
   const fromTheme = getThemeProfile(themeName || "").id;
   const kind = fromProfile && fromProfile !== "default" ? fromProfile : fromTheme;
+
+  if (kind === "vehicule") {
+    const builtin = PROFILES.vehicule;
+    const primaryFields: FieldKey[] = profile.primaryFields.includes("franchise")
+      ? [...profile.primaryFields]
+      : [...profile.primaryFields, "franchise"];
+    const detailsFirstFields = profile.detailsFirstFields.filter((f) => f !== "franchise");
+    const hiddenFields = profile.hiddenFields.filter((f) => f !== "franchise");
+    const currentFranchiseLabel = profile.fieldLabels?.franchise?.trim();
+    const isLegacyCollectionLabel =
+      !currentFranchiseLabel ||
+      normalizeProfileLabel(currentFranchiseLabel) === "collection / serie";
+
+    return {
+      ...profile,
+      primaryFields,
+      detailsFirstFields,
+      hiddenFields,
+      fieldLabels: {
+        ...profile.fieldLabels,
+        franchise: isLegacyCollectionLabel
+          ? builtin.fieldLabels?.franchise || "Univers / Franchise"
+          : currentFranchiseLabel,
+      },
+      fieldPlaceholders: {
+        ...profile.fieldPlaceholders,
+        franchise: profile.fieldPlaceholders?.franchise || builtin.fieldPlaceholders?.franchise,
+      },
+    };
+  }
+
   if (!MANUFACTURER_PROFILE_IDS.has(kind)) return profile;
 
   const builtin = PROFILES[kind];

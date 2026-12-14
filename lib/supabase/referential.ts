@@ -2,7 +2,7 @@
  * lib/supabase/referential.ts
  *
  * Fonctions d'accès Supabase pour tous les référentiels V2 :
- * categories_v2, studios, licenses, franchises, characters, locations
+ * categories_v2, studios, franchises, characters, locations
  *
  * Toutes les fonctions acceptent un client Supabase en paramètre pour
  * être utilisables côté serveur (Server Components, Server Actions)
@@ -13,7 +13,6 @@ import type { SupabaseClient } from "@supabase/supabase-js"
 import type {
   CategoryV2,
   Studio,
-  License,
   Franchise,
   Character,
   Location,
@@ -164,21 +163,6 @@ export function buildStudioTree(studios: Studio[]): Studio[] {
 }
 
 // =============================================================================
-// LICENCES
-// =============================================================================
-
-export async function getLicenses(supabase: SupabaseClient): Promise<License[]> {
-  const { data, error } = await supabase
-    .from("licenses")
-    .select("*")
-    .eq("active", true)
-    .order("name", { ascending: true })
-
-  if (error) throw new Error(`getLicenses: ${error.message}`)
-  return data ?? []
-}
-
-// =============================================================================
 // FRANCHISES
 // =============================================================================
 
@@ -308,7 +292,6 @@ export async function searchReferential(
   const tableMap: Record<ReferentialEntityKey, string> = {
     category: "categories_v2",
     studio: "studios",
-    license: "licenses",
     franchise: "franchises",
     character: "characters",
     location: "locations",
@@ -317,7 +300,7 @@ export async function searchReferential(
   const table = tableMap[entityType]
   const q = query.trim().toLowerCase()
   const qFold = fold(query)
-  let hasAliases = ["category", "studio", "license", "franchise"].includes(entityType)
+  let hasAliases = ["category", "studio", "franchise"].includes(entityType)
   let selectQuery = hasAliases ? "id, name, slug, aliases" : "id, name, slug"
 
   // Requête principale : match sur le nom

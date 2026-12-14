@@ -36,7 +36,6 @@ type ToyAnalysis = {
   v2_data?: {
     category_ids: { id: string; name: string }[];
     studio_ids: { id: string; name: string }[];
-    license_ids: { id: string; name: string }[];
     franchise_ids: { id: string; name: string }[];
     character_ids: { id: string; name: string }[];
     location_ids: { id: string; name: string }[];
@@ -44,10 +43,7 @@ type ToyAnalysis = {
   themeName?: string;
   profileLabel?: string | null;
   customFieldsDef?: unknown[];
-  storedLicense?: { id: string; name: string } | null;
   storedFranchise?: { id: string; name: string } | null;
-  /** Franchise du référentiel dont le nom est celui de la licence, sinon null (à créer). */
-  licenseFranchise?: { id: string; name: string } | null;
   metadata?: {
     numero?: string;
     nb_pieces?: number;
@@ -135,7 +131,6 @@ function getConfidenceLevel(confidence: number): ConfidenceLevel {
 type EntityBank = {
   categories: DBEntity[];
   studios: DBEntity[];
-  licenses: DBEntity[];
   franchises: DBEntity[];
   characters: DBEntity[];
   locations: DBEntity[];
@@ -358,7 +353,6 @@ export async function GET() {
       { data: toys, error },
       { data: categories },
       { data: studios },
-      { data: licenses },
       franchises,
       { data: characters },
       { data: locations },
@@ -368,7 +362,6 @@ export async function GET() {
       loadToys(),
       supabaseAdmin.from("categories_v2").select("id, name, slug, aliases, active").eq("active", true),
       supabaseAdmin.from("studios").select("id, name, slug, aliases, active").eq("active", true),
-      supabaseAdmin.from("licenses").select("id, name, slug, aliases, active").eq("active", true),
       loadFranchises(),
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       (supabaseAdmin as any).from("characters").select("id, name, slug, active").eq("active", true),
@@ -400,7 +393,6 @@ export async function GET() {
     const bank: EntityBank = {
       categories: (categories ?? []) as DBEntity[],
       studios: (studios ?? []) as DBEntity[],
-      licenses: (licenses ?? []) as DBEntity[],
       franchises: ((franchises ?? []) as DBEntity[]).map((f) => ({
         id: f.id,
         name: f.name,
@@ -555,15 +547,7 @@ export async function GET() {
         status = "unresolved";
       }
 
-      const storedLicense = resolveEntities(toy.license_ids, bank.licenses)[0] ?? null;
       const storedFranchise = resolveEntities(toy.franchise_ids, bank.franchises)[0] ?? null;
-      const licenseFranchise = storedLicense
-        ? bank.franchises.find((f) => {
-            const target = normalize(storedLicense.name);
-            return normalize(f.name) === target || (f.aliases ?? []).some((alias) => normalize(alias) === target);
-          }) ?? null
-        : null;
-      if (storedLicense && status === "migrated") status = "needs-review";
 
       results.push({
         toyId: toy.id,
@@ -572,9 +556,7 @@ export async function GET() {
         themeName,
         profileLabel,
         customFieldsDef,
-        storedLicense: storedLicense ? { id: storedLicense.id, name: storedLicense.name } : null,
         storedFranchise: storedFranchise ? { id: storedFranchise.id, name: storedFranchise.name } : null,
-        licenseFranchise: licenseFranchise ? { id: licenseFranchise.id, name: licenseFranchise.name } : null,
         legacy: { categorie: toy.categorie, studio: toy.studio },
         suggestions,
         metadata: {
@@ -591,7 +573,6 @@ export async function GET() {
           ? {
               category_ids: resolveEntities(toy.category_ids, bank.categories),
               studio_ids: resolveEntities(toy.studio_ids, bank.studios),
-              license_ids: resolveEntities(toy.license_ids, bank.licenses),
               franchise_ids: resolveEntities(toy.franchise_ids, bank.franchises),
               character_ids: resolveEntities(toy.character_ids, bank.characters),
               location_ids: resolveEntities(toy.location_ids, bank.locations),

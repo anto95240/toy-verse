@@ -11,7 +11,6 @@ const FIELD_LABELS: Record<string, string> = {
   franchise:   "Franchise",
   characters:  "Personnages",
   studio:      "Studio",
-  license:     "Licence",
   taille:      "Taille",
   location:    "Lieu",
 };
@@ -31,9 +30,9 @@ export default function ThemeProfileCard({
   onDelete,
   isPending,
 }: ThemeProfileCardProps) {
-  const primaryFields = profile.primary_fields ?? [];
-  const hiddenFields  = profile.hidden_fields ?? [];
   const allFields     = Object.keys(FIELD_LABELS);
+  const primaryFields = (profile.primary_fields ?? []).filter((f) => f in FIELD_LABELS);
+  const hiddenFields  = (profile.hidden_fields ?? []).filter((f) => f in FIELD_LABELS);
   const visibleFields = allFields.filter((f) => !hiddenFields.includes(f));
 
   return (

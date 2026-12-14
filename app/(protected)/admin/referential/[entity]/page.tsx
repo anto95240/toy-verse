@@ -11,7 +11,6 @@ import type { ReferentialEntityKey } from "@/types/theme";
 import {
   getCategoriesV2,
   getStudios,
-  getLicenses,
   getFranchises,
   getCharacters,
   getLocations,
@@ -22,13 +21,12 @@ import {
 import ReferentialPageClient from "@/app/(protected)/admin/referential/[entity]/ReferentialPageClient";
 
 const VALID_ENTITIES: ReferentialEntityKey[] = [
-  "category", "studio", "license", "franchise", "character", "location",
+  "category", "studio", "franchise", "character", "location",
 ];
 
 const ENTITY_LABELS: Record<ReferentialEntityKey, string> = {
   category:  "Catégories",
   studio:    "Studios",
-  license:   "Licences",
   franchise: "Franchises",
   character: "Personnages",
   location:  "Lieux d'achat",
@@ -65,10 +63,6 @@ export default async function ReferentialEntityPage({
       const studios = await getStudios(supabase);
       items = studios;
       tree  = buildStudioTree(studios);
-      break;
-    }
-    case "license": {
-      items = await getLicenses(supabase);
       break;
     }
     case "franchise": {

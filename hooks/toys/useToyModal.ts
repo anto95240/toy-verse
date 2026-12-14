@@ -49,7 +49,6 @@ export function useToyModal(
         _v2_category:    null,
         _v2_subcategory: null,
         _v2_studio:      null,
-        _v2_license:     null,
         _v2_franchise:   null,
         _v2_characters:  [],
         _v2_location:    null,
@@ -60,7 +59,6 @@ export function useToyModal(
       const hasV2Ids =
         (toy.category_ids  ?? []).filter(Boolean).length > 0 ||
         (toy.studio_ids    ?? []).filter(Boolean).length > 0 ||
-        (toy.license_ids   ?? []).filter(Boolean).length > 0 ||
         (toy.franchise_ids ?? []).filter(Boolean).length > 0 ||
         (toy.character_ids ?? []).filter(Boolean).length > 0 ||
         (toy.location_ids  ?? []).filter(Boolean).length > 0;
@@ -72,7 +70,6 @@ export function useToyModal(
           body: JSON.stringify({
             category_ids:  (toy.category_ids  ?? []).filter(Boolean),
             studio_ids:    (toy.studio_ids    ?? []).filter(Boolean),
-            license_ids:   (toy.license_ids   ?? []).filter(Boolean),
             franchise_ids: (toy.franchise_ids ?? []).filter(Boolean),
             character_ids: (toy.character_ids ?? []).filter(Boolean),
             location_ids:  (toy.location_ids  ?? []).filter(Boolean),
@@ -85,7 +82,6 @@ export function useToyModal(
               _v2_category:    resolved.categories?.[0]  ? { id: resolved.categories[0].id,  name: resolved.categories[0].name,  slug: resolved.categories[0].slug  } : null,
               _v2_subcategory: resolved.categories?.[1]  ? { id: resolved.categories[1].id,  name: resolved.categories[1].name,  slug: resolved.categories[1].slug  } : null,
               _v2_studio:      resolved.studios?.[0]     ? { id: resolved.studios[0].id,      name: resolved.studios[0].name,      slug: resolved.studios[0].slug      } : null,
-              _v2_license:     resolved.licenses?.[0]    ? { id: resolved.licenses[0].id,     name: resolved.licenses[0].name,     slug: resolved.licenses[0].slug     } : null,
               _v2_franchise:   resolved.franchises?.[0]  ? { id: resolved.franchises[0].id,   name: resolved.franchises[0].name,   slug: resolved.franchises[0].slug   } : null,
               _v2_characters:  (resolved.characters ?? []).map((c: { id: string; name: string; slug: string }) => ({ id: c.id, name: c.name, slug: c.slug })),
               _v2_location:    resolved.locations?.[0]   ? { id: resolved.locations[0].id,    name: resolved.locations[0].name,    slug: resolved.locations[0].slug    } : null,
@@ -136,7 +132,6 @@ export function useToyModal(
         ...(current._v2_subcategory ? [{ id: current._v2_subcategory.id, name: current._v2_subcategory.name }] : []),
       ],
       studio_ids: current._v2_studio ? [{ id: current._v2_studio.id, name: current._v2_studio.name }] : [],
-      license_ids: current._v2_license ? [{ id: current._v2_license.id, name: current._v2_license.name }] : [],
       franchise_ids: current._v2_franchise ? [{ id: current._v2_franchise.id, name: current._v2_franchise.name }] : [],
       character_ids: current._v2_characters.map((c) => ({ id: c.id, name: c.name })),
       location_ids: current._v2_location ? [{ id: current._v2_location.id, name: current._v2_location.name }] : [],

@@ -37,7 +37,6 @@ interface SuggestionBannerProps {
 const entityLabels: Record<ReferentialEntityKey, string> = {
   category: "Catégorie",
   studio: "Studio",
-  license: "Licence",
   franchise: "Franchise",
   character: "Personnage",
   location: "Lieu",
@@ -46,7 +45,6 @@ const entityLabels: Record<ReferentialEntityKey, string> = {
 const entityColors: Record<ReferentialEntityKey, string> = {
   category: "text-blue-300",
   studio: "text-green-300",
-  license: "text-purple-300",
   franchise: "text-amber-300",
   character: "text-pink-300",
   location: "text-teal-300",
