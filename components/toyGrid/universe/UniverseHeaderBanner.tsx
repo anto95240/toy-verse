@@ -5,10 +5,6 @@ import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faChevronRight,
-  faExclamationCircle,
-  faEye,
-  faHeart,
-  faHome,
   faPalette,
   faThumbtack,
 } from "@fortawesome/free-solid-svg-icons";
@@ -84,12 +80,8 @@ export function UniverseHeaderBanner({
       <div className="relative z-10 p-5 md:p-7 space-y-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <nav className="flex items-center text-sm text-muted-foreground">
-            <Link
-              href="/home"
-              className="hover:text-primary transition-colors flex items-center gap-1"
-            >
-              <FontAwesomeIcon icon={faHome} className="w-3 h-3" />
-              <span>Accueil</span>
+            <Link href="/home" className="hover:text-primary transition-colors">
+              Accueil
             </Link>
             <FontAwesomeIcon icon={faChevronRight} className="w-2 h-2 mx-2 opacity-50" />
             <span className="text-muted-foreground">Univers</span>
@@ -148,16 +140,14 @@ export function UniverseHeaderBanner({
                   <strong className="text-foreground">{stats.collection}</strong> en collection
                 </span>
                 <span>·</span>
-                <span className="inline-flex items-center gap-1">
-                  <FontAwesomeIcon icon={faEye} className="text-emerald-500 text-xs" />
+                <span>
                   <strong className="text-foreground">{stats.exposedPct}%</strong> exposés (
                   {stats.exposed})
                 </span>
                 {stats.wishlist > 0 && (
                   <>
                     <span>·</span>
-                    <span className="inline-flex items-center gap-1 text-pink-500">
-                      <FontAwesomeIcon icon={faHeart} className="text-xs" />
+                    <span className="text-pink-500">
                       <strong>{stats.wishlist}</strong> wishlist
                     </span>
                   </>
@@ -172,7 +162,6 @@ export function UniverseHeaderBanner({
               onClick={onJumpToIncomplete}
               className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 transition-colors self-start lg:self-auto"
             >
-              <FontAwesomeIcon icon={faExclamationCircle} />
               {stats.incomplete} fiche{stats.incomplete > 1 ? "s" : ""} à compléter
             </button>
           )}

@@ -3,13 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faArrowRight,
-  faClock,
-  faCompass,
-  faHeart,
-} from "@fortawesome/free-solid-svg-icons";
-import type { Toy } from "@/types/theme";
+import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
 
 export function HomeQuickCards({
   recentCount,
@@ -21,26 +15,21 @@ export function HomeQuickCards({
   totalToysCount: number;
 }) {
   return (
-    <div className="max-w-5xl mx-auto mb-8 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+    <div className="max-w-6xl mx-auto mb-6 grid grid-cols-1 sm:grid-cols-3 gap-3">
       <Link
         href="/toys/new"
-        className="group flex items-center justify-between gap-4 p-4 rounded-2xl bg-card/80 backdrop-blur-sm border border-emerald-500/25 hover:border-emerald-500/60 shadow-sm hover:shadow-md transition-all"
+        className="group flex items-center justify-between gap-3 p-4 rounded-2xl bg-card/85 backdrop-blur-sm border border-emerald-500/25 hover:border-emerald-500/60 shadow-sm hover:shadow-md transition-all"
       >
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-11 h-11 rounded-xl bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
-            <FontAwesomeIcon icon={faClock} className="text-lg" />
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-sm text-foreground">New &amp; à compléter</span>
+            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
+              {recentCount}
+            </span>
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-foreground">New &amp; à compléter</span>
-              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400">
-                {recentCount}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground truncate">
-              Ajouts récents et fiches à compléter
-            </p>
-          </div>
+          <p className="text-xs text-muted-foreground truncate mt-0.5">
+            Ajouts récents et fiches incomplètes
+          </p>
         </div>
         <FontAwesomeIcon
           icon={faArrowRight}
@@ -50,23 +39,18 @@ export function HomeQuickCards({
 
       <Link
         href="/toys/wishlist"
-        className="group flex items-center justify-between gap-4 p-4 rounded-2xl bg-card/80 backdrop-blur-sm border border-pink-500/25 hover:border-pink-500/60 shadow-sm hover:shadow-md transition-all"
+        className="group flex items-center justify-between gap-3 p-4 rounded-2xl bg-card/85 backdrop-blur-sm border border-pink-500/25 hover:border-pink-500/60 shadow-sm hover:shadow-md transition-all"
       >
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-11 h-11 rounded-xl bg-pink-500/15 text-pink-500 flex items-center justify-center shrink-0">
-            <FontAwesomeIcon icon={faHeart} className="text-lg" />
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-sm text-foreground">Wishlist</span>
+            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-pink-500/15 text-pink-500">
+              {wishlistCount}
+            </span>
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-foreground">Wishlist globale</span>
-              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-pink-500/15 text-pink-500">
-                {wishlistCount}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground truncate">
-              Tous vos jouets en attente, tous thèmes
-            </p>
-          </div>
+          <p className="text-xs text-muted-foreground truncate mt-0.5">
+            Vos jouets souhaités, tous thèmes
+          </p>
         </div>
         <FontAwesomeIcon
           icon={faArrowRight}
@@ -76,23 +60,18 @@ export function HomeQuickCards({
 
       <Link
         href="/toys/explore"
-        className="group flex items-center justify-between gap-4 p-4 rounded-2xl bg-card/80 backdrop-blur-sm border border-primary/25 hover:border-primary/60 shadow-sm hover:shadow-md transition-all sm:col-span-2 lg:col-span-1"
+        className="group flex items-center justify-between gap-3 p-4 rounded-2xl bg-card/85 backdrop-blur-sm border border-primary/25 hover:border-primary/60 shadow-sm hover:shadow-md transition-all"
       >
-        <div className="flex items-center gap-3.5 min-w-0">
-          <div className="w-11 h-11 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
-            <FontAwesomeIcon icon={faCompass} className="text-lg" />
+        <div className="min-w-0">
+          <div className="flex items-center gap-2">
+            <span className="font-bold text-sm text-foreground">Explorer tout</span>
+            <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-primary/15 text-primary">
+              {totalToysCount}
+            </span>
           </div>
-          <div className="min-w-0">
-            <div className="flex items-center gap-2">
-              <span className="font-bold text-foreground">Explorer par univers</span>
-              <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-primary/15 text-primary">
-                {totalToysCount}
-              </span>
-            </div>
-            <p className="text-xs text-muted-foreground truncate">
-              Franchise, studio, catégorie, personnage…
-            </p>
-          </div>
+          <p className="text-xs text-muted-foreground truncate mt-0.5">
+            Par studio, catégorie, personnage…
+          </p>
         </div>
         <FontAwesomeIcon
           icon={faArrowRight}
@@ -107,8 +86,8 @@ export function HomeSearchResultsGrid({
   searchResults,
   onSelectToy,
 }: {
-  searchResults: (Toy & { theme_name: string })[];
-  onSelectToy: (toy: Toy & { theme_name: string }) => void;
+  searchResults: (import("@/types/theme").Toy & { theme_name: string })[];
+  onSelectToy: (toy: import("@/types/theme").Toy & { theme_name: string }) => void;
 }) {
   return (
     <div className="slide-in-right">
@@ -132,10 +111,7 @@ export function HomeSearchResultsGrid({
             <div className="font-bold text-text-prim group-hover:text-btn-add transition-colors duration-300 text-lg">
               {toy.nom}
             </div>
-            <div className="text-sm text-text-second mt-2 flex items-center gap-2">
-              <span className="w-2 h-2 bg-btn-add rounded-full pulse-glow"></span>
-              {toy.theme_name}
-            </div>
+            <div className="text-sm text-text-second mt-2">{toy.theme_name}</div>
             <div className="text-sm text-text-second mt-2 px-3 py-1 bg-bg-second rounded-full inline-block border border-border-color">
               {toy.categorie || "Sans catégorie"}
             </div>

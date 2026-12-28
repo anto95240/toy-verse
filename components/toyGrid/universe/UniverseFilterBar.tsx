@@ -2,14 +2,7 @@
 
 import React from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faClock,
-  faHeart,
-  faLayerGroup,
-  faPlus,
-  faSearch,
-  faTimes,
-} from "@fortawesome/free-solid-svg-icons";
+import { faPlus, faSearch, faTimes } from "@fortawesome/free-solid-svg-icons";
 import ToySortControls from "@/components/toyGrid/ToySortControls";
 import { RECENT_DAYS_OPTIONS, type RecentDays } from "@/utils/recentToys";
 import type { NewTabScope } from "@/utils/toyCompleteness";
@@ -93,7 +86,6 @@ export function UniverseFilterBar({
                   : "text-muted-foreground hover:text-foreground"
               }`}
             >
-              <FontAwesomeIcon icon={faLayerGroup} />
               Collection
               <span className="text-xs opacity-75">({tabCounts.collection})</span>
             </button>
@@ -106,7 +98,6 @@ export function UniverseFilterBar({
                   : "text-muted-foreground hover:text-pink-500"
               }`}
             >
-              <FontAwesomeIcon icon={faHeart} />
               Wishlist
               <span className="text-xs opacity-75">({tabCounts.wishlist})</span>
             </button>
@@ -119,7 +110,6 @@ export function UniverseFilterBar({
                   : "text-muted-foreground hover:text-emerald-600"
               }`}
             >
-              <FontAwesomeIcon icon={faClock} />
               New
               <span className="text-xs opacity-75">({tabCounts.recent})</span>
             </button>
@@ -258,6 +248,9 @@ export function UniverseFilterBar({
               type="text"
               value={searchQuery}
               onChange={(e) => onSearchQueryChange(e.target.value)}
+              autoComplete="off"
+              data-lpignore="true"
+              suppressHydrationWarning
               placeholder="Rechercher dans cet univers..."
               className="w-full pl-8 pr-8 py-2 text-sm bg-secondary border border-border/50 rounded-xl focus:ring-2 focus:ring-primary/20 outline-none"
             />
@@ -276,14 +269,15 @@ export function UniverseFilterBar({
           <div className="flex p-1 bg-secondary/50 rounded-xl border border-border/50">
             {(
               [
-                { id: null, label: "Tous" },
-                { id: true, label: "Exposés" },
-                { id: false, label: "Rangés" },
+                { id: null, label: "Tous", title: "Tous les jouets" },
+                { id: true, label: "Exposés", title: "Jouets exposés" },
+                { id: false, label: "Rangés", title: "Jouets non exposés" },
               ] as const
             ).map((opt) => (
               <button
                 key={String(opt.id)}
                 type="button"
+                title={opt.title}
                 onClick={() => onExposedOnlyChange(opt.id)}
                 className={`px-2.5 py-1 rounded-lg text-xs font-semibold transition-all ${
                   exposedOnly === opt.id

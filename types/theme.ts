@@ -10,6 +10,7 @@ export type Theme = {
   user_id: string
   profile_id: string | null
   created_at: string
+  toys_count?: number
 }
 
 // -----------------------------------------------------------------------------

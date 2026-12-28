@@ -3,12 +3,7 @@
 import React from "react";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import {
-  faEye,
-  faHeart,
-  faLayerGroup,
-  faThumbtack,
-} from "@fortawesome/free-solid-svg-icons";
+import { faThumbtack } from "@fortawesome/free-solid-svg-icons";
 import type { UniverseCatalogItem } from "@/types/universe";
 
 interface UniverseCardProps {
@@ -26,13 +21,8 @@ export function UniverseCard({
 
   return (
     <li className="group relative modern-card rounded-2xl overflow-hidden border border-border/60 hover-lift shadow-elevation-2 hover:shadow-elevation-3 transition-all flex flex-col">
-      {/* Halo / accent top bar */}
-      <div
-        className="h-1.5 w-full"
-        style={{ backgroundColor: accent }}
-      />
+      <div className="h-1.5 w-full" style={{ backgroundColor: accent }} />
 
-      {/* Bouton Épingler */}
       <button
         type="button"
         onClick={(e) => {
@@ -54,11 +44,7 @@ export function UniverseCard({
         />
       </button>
 
-      <Link
-        href={`/univers/${universe.slug}`}
-        className="flex-1 flex flex-col p-4 sm:p-5"
-      >
-        {/* Visuel épuré (image personnalisée si renseignée, sinon badge + halo d'accent) */}
+      <Link href={`/univers/${universe.slug}`} className="flex-1 flex flex-col p-4 sm:p-5">
         <div
           className="relative w-full aspect-[16/9] rounded-xl mb-4 overflow-hidden flex items-center justify-center border border-border/40"
           style={{
@@ -91,7 +77,6 @@ export function UniverseCard({
           )}
         </div>
 
-        {/* Titre & compteurs */}
         <div className="flex items-start justify-between gap-2 mb-3">
           <div className="min-w-0">
             <h3 className="font-title font-bold text-lg text-foreground truncate group-hover:text-primary transition-colors">
@@ -114,14 +99,12 @@ export function UniverseCard({
           </span>
         </div>
 
-        {/* Pastilles des thèmes présents */}
         <div className="flex flex-wrap gap-1.5 mt-auto pt-2 border-t border-border/40">
           {universe.themesPresent.slice(0, 4).map((t) => (
             <span
               key={t.themeId}
-              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-secondary text-secondary-foreground"
+              className="inline-flex items-center px-2 py-0.5 rounded-md text-[11px] font-medium bg-secondary text-secondary-foreground"
             >
-              <FontAwesomeIcon icon={faLayerGroup} className="text-[9px] opacity-60" />
               {t.themeName} · {t.count}
             </span>
           ))}
@@ -132,17 +115,10 @@ export function UniverseCard({
           )}
         </div>
 
-        {/* Barre discrète d'exposition */}
         <div className="flex items-center justify-between text-[11px] text-muted-foreground mt-3">
-          <span className="inline-flex items-center gap-1">
-            <FontAwesomeIcon icon={faEye} className="text-emerald-500 text-[10px]" />
-            {universe.exposedPercentage}% exposés
-          </span>
+          <span>{universe.exposedPercentage}% exposés</span>
           {universe.wishlistCount > 0 && (
-            <span className="inline-flex items-center gap-1 text-pink-500">
-              <FontAwesomeIcon icon={faHeart} className="text-[10px]" />
-              {universe.wishlistCount}
-            </span>
+            <span className="text-pink-500">{universe.wishlistCount} wishlist</span>
           )}
         </div>
       </Link>

@@ -7,11 +7,8 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowRight,
   faCamera,
-  faGlobe,
-  faLayerGroup,
-  faShapes,
-  faSitemap,
-  faStar,
+  faSearch,
+  faTimes,
 } from "@fortawesome/free-solid-svg-icons";
 import Navbar from "@/components/layout/Navbar";
 import ThemesList from "@/components/theme/ThemeList";
@@ -73,6 +70,7 @@ export default function HomePageClient({
   const [viewMode, setViewMode] = useState<HomeViewMode>(initialViewMode);
   const [groupingMode, setGroupingMode] = useState<UniverseGroupingMode>(initialGroupingMode);
   const [pinnedShortcuts, setPinnedShortcuts] = useState<PinnedShortcut[]>(initialPinnedShortcuts);
+  const [gridFilter, setGridFilter] = useState("");
   const [, startTransition] = useTransition();
 
   const activeCatalog = useMemo(
@@ -80,10 +78,17 @@ export default function HomePageClient({
     [groupingMode, licenseGroupCatalog, franchiseFirstCatalog]
   );
 
+  const filteredUniverses = useMemo(() => {
+    const q = gridFilter.trim().toLowerCase();
+    if (!q) return activeCatalog.universes;
+    return activeCatalog.universes.filter((u) => u.name.toLowerCase().includes(q));
+  }, [activeCatalog.universes, gridFilter]);
+
   const pinnedIdSet = useMemo(() => new Set(pinnedShortcuts.map((s) => s.id)), [pinnedShortcuts]);
 
   const handleViewModeChange = (nextMode: HomeViewMode) => {
     setViewMode(nextMode);
+    setGridFilter("");
     startTransition(() => {
       void saveHomePreferences({ homeViewMode: nextMode });
     });
@@ -151,25 +156,36 @@ export default function HomePageClient({
             <HomeSearchResultsGrid searchResults={searchResults} onSelectToy={navigateToToy} />
           ) : (
             <div className="animate-in fade-in duration-500 max-w-6xl mx-auto">
-              <div className="text-center mb-8">
-                <h1 className="text-4xl sm:text-5xl font-bold text-text-prim mb-3 bg-gradient-to-r from-btn-add to-btn-choix bg-clip-text">
-                  {viewMode === "universes" ? "Vos Univers" : "Vos Thèmes"}
-                </h1>
-                <p className="text-text-second text-base sm:text-lg max-w-2xl mx-auto">
-                  {viewMode === "universes"
-                    ? "Naviguez par franchise ou licence à travers toute votre collection"
-                    : "Explorez votre collection par type de jouet et découvrez vos univers favoris"}
-                </p>
-                <div className="w-32 h-1 bg-gradient-to-r from-btn-add to-btn-choix mx-auto rounded-full glow-effect mt-5"></div>
-                <div className="mt-5 flex justify-center">
+              {/* En-tête clair & orienté action */}
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6 bg-card/70 backdrop-blur-sm border border-border/60 rounded-3xl p-5 sm:p-6 shadow-sm">
+                <div className="space-y-1">
+                  <h1 className="text-2xl sm:text-3xl font-black text-foreground">
+                    Bonjour {prenom}
+                  </h1>
+                  <p className="text-xs sm:text-sm text-muted-foreground">
+                    <strong className="text-foreground">{totalToysCount}</strong> jouets répartis dans{" "}
+                    <strong className="text-foreground">{initialThemes.length}</strong> thème
+                    {initialThemes.length > 1 ? "s" : ""} et{" "}
+                    <strong className="text-foreground">{franchiseFirstCatalog.universes.length}</strong>{" "}
+                    univers
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2.5">
                   <button
                     type="button"
                     onClick={openScanner}
-                    className="inline-flex items-center gap-2.5 px-5 py-2.5 rounded-full bg-primary text-primary-foreground text-sm font-bold shadow-md hover:bg-primary/90 hover:scale-[1.02] transition-all"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-primary text-primary-foreground text-sm font-bold shadow-sm hover:bg-primary/90 transition-all"
                   >
                     <FontAwesomeIcon icon={faCamera} />
                     Scanner un jouet
                   </button>
+                  <Link
+                    href="/profile/stats"
+                    className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-secondary text-foreground hover:text-primary border border-border text-sm font-semibold transition-colors"
+                  >
+                    Statistiques
+                  </Link>
                 </div>
               </div>
 
@@ -187,78 +203,111 @@ export default function HomePageClient({
                 onRemoveShortcut={handleRemoveShortcut}
               />
 
-              <div className="max-w-5xl mx-auto mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div
-                  className="inline-flex p-1 bg-card border border-border rounded-2xl shadow-sm self-start"
-                  role="tablist"
-                  aria-label="Mode d'affichage de l'accueil"
-                >
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={viewMode === "themes"}
-                    onClick={() => handleViewModeChange("themes")}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-                      viewMode === "themes"
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <FontAwesomeIcon icon={faLayerGroup} className="text-xs" />
-                    Par thèmes
-                    <span className="text-xs opacity-80">({initialThemes.length})</span>
-                  </button>
-                  <button
-                    type="button"
-                    role="tab"
-                    aria-selected={viewMode === "universes"}
-                    onClick={() => handleViewModeChange("universes")}
-                    className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-                      viewMode === "universes"
-                        ? "bg-primary text-primary-foreground shadow-sm"
-                        : "text-muted-foreground hover:text-foreground"
-                    }`}
-                  >
-                    <FontAwesomeIcon icon={faStar} className="text-xs" />
-                    Par univers
-                    <span className="text-xs opacity-80">
-                      ({activeCatalog.universes.length})
-                    </span>
-                  </button>
-                </div>
-
-                {viewMode === "universes" && (
+              {/* Barre de bascule & filtrage rapide */}
+              <div className="mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-card/80 border border-border/60 rounded-2xl p-3 shadow-sm">
+                <div className="flex flex-wrap items-center gap-2.5">
                   <div
-                    className="inline-flex items-center gap-1 p-1 bg-card/80 border border-border rounded-xl self-start sm:self-auto"
-                    role="group"
-                    aria-label="Regroupement des univers"
+                    className="inline-flex p-1 bg-secondary/60 border border-border/50 rounded-xl"
+                    role="tablist"
+                    aria-label="Mode d'affichage de l'accueil"
                   >
                     <button
                       type="button"
-                      onClick={() => handleGroupingModeChange("franchise_first")}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                        groupingMode === "franchise_first"
-                          ? "bg-secondary text-foreground shadow-sm"
+                      role="tab"
+                      aria-selected={viewMode === "themes"}
+                      onClick={() => handleViewModeChange("themes")}
+                      title="Afficher par type de jouet (Lego, Funko Pop, Figurines…)"
+                      className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-bold transition-all ${
+                        viewMode === "themes"
+                          ? "bg-background text-primary shadow-sm ring-1 ring-border/50"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <FontAwesomeIcon icon={faShapes} className="text-[11px]" />
-                      Franchises
+                      Par thèmes
+                      <span className="text-xs opacity-75">({initialThemes.length})</span>
                     </button>
                     <button
                       type="button"
-                      onClick={() => handleGroupingModeChange("license_group")}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                        groupingMode === "license_group"
-                          ? "bg-secondary text-foreground shadow-sm"
+                      role="tab"
+                      aria-selected={viewMode === "universes"}
+                      onClick={() => handleViewModeChange("universes")}
+                      title="Afficher par franchise ou licence (Star Wars, Marvel, Disney…)"
+                      className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-bold transition-all ${
+                        viewMode === "universes"
+                          ? "bg-background text-primary shadow-sm ring-1 ring-border/50"
                           : "text-muted-foreground hover:text-foreground"
                       }`}
                     >
-                      <FontAwesomeIcon icon={faSitemap} className="text-[11px]" />
-                      Licences parentes
+                      Par univers
+                      <span className="text-xs opacity-75">
+                        ({activeCatalog.universes.length})
+                      </span>
                     </button>
                   </div>
-                )}
+
+                  {viewMode === "universes" && (
+                    <div
+                      className="inline-flex items-center gap-1 p-1 bg-secondary/50 border border-border/50 rounded-xl"
+                      role="group"
+                      aria-label="Regroupement des univers"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => handleGroupingModeChange("franchise_first")}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                          groupingMode === "franchise_first"
+                            ? "bg-background text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        Franchises
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => handleGroupingModeChange("license_group")}
+                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
+                          groupingMode === "license_group"
+                            ? "bg-background text-foreground shadow-sm"
+                            : "text-muted-foreground hover:text-foreground"
+                        }`}
+                      >
+                        Licences parentes
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Filtre instantané des thèmes / univers affichés */}
+                <div className="relative w-full lg:w-72">
+                  <FontAwesomeIcon
+                    icon={faSearch}
+                    className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs pointer-events-none"
+                  />
+                  <input
+                    type="text"
+                    value={gridFilter}
+                    onChange={(e) => setGridFilter(e.target.value)}
+                    autoComplete="off"
+                    data-lpignore="true"
+                    suppressHydrationWarning
+                    placeholder={
+                      viewMode === "universes"
+                        ? "Filtrer un univers…"
+                        : "Filtrer un thème…"
+                    }
+                    className="w-full pl-8 pr-8 py-2 text-sm bg-secondary/70 border border-border/50 rounded-xl focus:ring-2 focus:ring-primary/20 outline-none"
+                  />
+                  {gridFilter && (
+                    <button
+                      type="button"
+                      onClick={() => setGridFilter("")}
+                      aria-label="Effacer le filtre"
+                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                    >
+                      <FontAwesomeIcon icon={faTimes} className="text-xs" />
+                    </button>
+                  )}
+                </div>
               </div>
 
               {viewMode === "themes" ? (
@@ -266,12 +315,13 @@ export default function HomePageClient({
                   initialThemes={initialThemes}
                   userId={userId}
                   onThemeClick={navigateToTheme}
+                  filterQuery={gridFilter}
                 />
               ) : (
                 <div className="space-y-10 pb-20 xl:pb-6">
-                  {activeCatalog.universes.length > 0 ? (
+                  {filteredUniverses.length > 0 ? (
                     <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {activeCatalog.universes.map((universe) => (
+                      {filteredUniverses.map((universe) => (
                         <UniverseCard
                           key={universe.id}
                           universe={universe}
@@ -282,22 +332,24 @@ export default function HomePageClient({
                     </ul>
                   ) : (
                     <div className="bg-card/70 border border-dashed border-border rounded-2xl p-8 text-center space-y-3">
-                      <FontAwesomeIcon
-                        icon={faGlobe}
-                        className="text-3xl text-muted-foreground/50"
-                      />
                       <p className="font-semibold text-foreground">
-                        Aucun univers associé pour le moment
+                        {gridFilter
+                          ? `Aucun univers ne correspond à « ${gridFilter} »`
+                          : "Aucun univers associé pour le moment"}
                       </p>
                       <p className="text-sm text-muted-foreground max-w-md mx-auto">
-                        Renseignez le champ Franchise sur vos jouets pour les voir regroupés par univers ici.
+                        {gridFilter
+                          ? "Essayez un autre mot-clé ou réinitialisez le filtre."
+                          : "Renseignez le champ Franchise sur vos jouets pour les voir regroupés par univers ici."}
                       </p>
                       <button
                         type="button"
-                        onClick={() => handleViewModeChange("themes")}
+                        onClick={() =>
+                          gridFilter ? setGridFilter("") : handleViewModeChange("themes")
+                        }
                         className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-bold"
                       >
-                        Revenir à la vue Par thèmes
+                        {gridFilter ? "Effacer le filtre" : "Revenir à la vue Par thèmes"}
                       </button>
                     </div>
                   )}
@@ -306,45 +358,47 @@ export default function HomePageClient({
                     <section className="space-y-4">
                       <div className="border-t border-border/50 pt-6">
                         <h2 className="text-lg font-bold text-foreground">
-                          Thèmes sans univers
+                          Thèmes avec jouets sans univers
                         </h2>
-                        <p className="text-xs text-muted-foreground">
-                          Jouets sans franchise rattachée, classés directement dans leur thème d&apos;origine
+                        <p className="text-xs text-muted-foreground mt-0.5">
+                          Cliquez sur un thème pour afficher uniquement ses jouets sans franchise et les vérifier facilement.
                         </p>
                       </div>
                       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-                        {activeCatalog.themesWithoutUniverse.map((item) => (
-                          <Link
-                            key={item.id}
-                            href={`/${item.slug}`}
-                            className="group flex items-center justify-between gap-3 p-4 rounded-2xl bg-card/85 border border-border/60 hover:border-primary/60 shadow-sm hover:shadow-md transition-all"
-                          >
-                            <div className="flex items-center gap-3 min-w-0">
-                              <div className="w-10 h-10 rounded-xl bg-secondary flex items-center justify-center text-primary shrink-0">
-                                <FontAwesomeIcon icon={faLayerGroup} />
-                              </div>
+                        {activeCatalog.themesWithoutUniverse.map((item) => {
+                          const href =
+                            item.withoutUniverseCount > 0
+                              ? `/${item.slug}?noUniverse=1`
+                              : `/${item.slug}`;
+                          return (
+                            <Link
+                              key={item.id}
+                              href={href}
+                              className="group flex items-center justify-between gap-3 p-4 rounded-2xl bg-card/85 border border-amber-500/25 hover:border-amber-500/60 shadow-sm hover:shadow-md transition-all"
+                            >
                               <div className="min-w-0">
                                 <p className="font-bold text-foreground truncate group-hover:text-primary transition-colors">
                                   {item.name}
                                 </p>
-                                <p className="text-xs text-muted-foreground">
+                                <p className="text-xs text-muted-foreground mt-0.5">
                                   {item.withoutUniverseCount > 0
-                                    ? `${item.withoutUniverseCount} jouet${
-                                        item.withoutUniverseCount > 1 ? "s" : ""
-                                      } sans univers`
+                                    ? `${item.withoutUniverseCount} sans univers`
                                     : "Aucun jouet"}
                                   {item.totalCount > item.withoutUniverseCount
                                     ? ` · ${item.totalCount} au total`
                                     : ""}
                                 </p>
                               </div>
-                            </div>
-                            <FontAwesomeIcon
-                              icon={faArrowRight}
-                              className="text-xs text-muted-foreground group-hover:text-primary group-hover:translate-x-0.5 transition-all shrink-0"
-                            />
-                          </Link>
-                        ))}
+                              <span className="inline-flex items-center gap-1.5 text-xs font-bold text-amber-600 dark:text-amber-400 shrink-0">
+                                {item.withoutUniverseCount > 0 ? "Vérifier" : "Ouvrir"}
+                                <FontAwesomeIcon
+                                  icon={faArrowRight}
+                                  className="text-[11px] group-hover:translate-x-0.5 transition-transform"
+                                />
+                              </span>
+                            </Link>
+                          );
+                        })}
                       </div>
                     </section>
                   )}

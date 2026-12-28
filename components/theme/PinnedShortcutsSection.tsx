@@ -90,26 +90,13 @@ export function PinnedShortcutsSection({
   };
 
   return (
-    <section className="max-w-5xl mx-auto mb-8">
-      <div className="flex items-center justify-between gap-3 mb-3">
-        <div className="flex items-center gap-2">
-          <FontAwesomeIcon icon={faThumbtack} className="text-primary text-xs" />
-          <h2 className="text-sm font-bold uppercase tracking-wider text-muted-foreground">
-            Mes raccourcis épinglés
-          </h2>
-        </div>
-        <button
-          type="button"
-          onClick={() => setIsAddOpen(true)}
-          className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-card border border-border hover:border-primary text-foreground hover:text-primary transition-colors"
-        >
-          <FontAwesomeIcon icon={faPlus} className="text-[10px]" />
-          Épingler un raccourci
-        </button>
-      </div>
-
+    <section className="max-w-6xl mx-auto mb-6">
       {shortcuts.length > 0 ? (
-        <div className="flex flex-wrap gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-muted-foreground mr-1">
+            <FontAwesomeIcon icon={faThumbtack} className="text-primary text-[11px]" />
+            Raccourcis :
+          </span>
           {shortcuts.map((shortcut) => {
             const accent = shortcut.accentColor || "#3b78c9";
             return (
@@ -117,23 +104,12 @@ export function PinnedShortcutsSection({
                 key={shortcut.id}
                 className="group relative inline-flex items-center bg-card border border-border/70 hover:border-primary/60 rounded-xl shadow-sm transition-all overflow-hidden"
               >
-                <span
-                  className="w-1.5 self-stretch"
-                  style={{ backgroundColor: accent }}
-                />
-                <Link
-                  href={shortcut.href}
-                  className="flex items-center gap-2.5 pl-3 pr-2 py-2"
-                >
+                <span className="w-1.5 self-stretch" style={{ backgroundColor: accent }} />
+                <Link href={shortcut.href} className="flex items-center gap-2 pl-2.5 pr-2 py-1.5">
                   <div className="min-w-0">
-                    <div className="text-sm font-bold text-foreground group-hover:text-primary transition-colors truncate max-w-[180px]">
+                    <div className="text-xs sm:text-sm font-bold text-foreground group-hover:text-primary transition-colors truncate max-w-[160px]">
                       {shortcut.label}
                     </div>
-                    {shortcut.subtitle && (
-                      <div className="text-[11px] text-muted-foreground truncate max-w-[180px]">
-                        {shortcut.subtitle}
-                      </div>
-                    )}
                   </div>
                   <FontAwesomeIcon
                     icon={faArrowRight}
@@ -144,18 +120,37 @@ export function PinnedShortcutsSection({
                   type="button"
                   onClick={() => onRemoveShortcut(shortcut.id)}
                   aria-label={`Retirer le raccourci ${shortcut.label}`}
-                  className="px-2 py-2 text-muted-foreground hover:text-destructive transition-colors border-l border-border/40"
+                  className="px-2 py-1.5 text-muted-foreground hover:text-destructive transition-colors border-l border-border/40"
                 >
-                  <FontAwesomeIcon icon={faTimes} className="text-xs" />
+                  <FontAwesomeIcon icon={faTimes} className="text-[11px]" />
                 </button>
               </div>
             );
           })}
+          <button
+            type="button"
+            onClick={() => setIsAddOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-card border border-dashed border-border hover:border-primary text-muted-foreground hover:text-primary transition-colors"
+          >
+            <FontAwesomeIcon icon={faPlus} className="text-[10px]" />
+            Épingler
+          </button>
         </div>
       ) : (
-        <p className="text-xs text-muted-foreground bg-card/50 border border-dashed border-border rounded-xl px-4 py-3">
-          Épinglez vos vues favorites (ex. Lego Star Wars, Funko Pop Marvel) pour y accéder en 1 clic.
-        </p>
+        <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-card/60 border border-border/50 text-xs text-muted-foreground">
+          <span className="inline-flex items-center gap-2">
+            <FontAwesomeIcon icon={faThumbtack} className="text-primary text-[11px]" />
+            Épinglez vos vues favorites (ex. Lego Star Wars) pour y accéder en 1 clic.
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsAddOpen(true)}
+            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg font-semibold bg-secondary text-foreground hover:text-primary transition-colors"
+          >
+            <FontAwesomeIcon icon={faPlus} className="text-[10px]" />
+            Épingler un raccourci
+          </button>
+        </div>
       )}
 
       <Modal

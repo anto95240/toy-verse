@@ -114,6 +114,7 @@ export default function ToyPageClient({
     handleReleaseYearChange,
     handleGiftOccasionChange,
     handleGiftYearChange,
+    handleWithoutUniverseChange,
     resetFilters,
   } = useToyFilters(theme.themeId, true, initialView.filters);
 
@@ -224,6 +225,7 @@ export default function ToyPageClient({
         onReleaseYearChange={handleReleaseYearChange}
         onGiftOccasionChange={handleGiftOccasionChange}
         onGiftYearChange={handleGiftYearChange}
+        onWithoutUniverseChange={handleWithoutUniverseChange}
         onResetFilters={resetFilters}
         onEditToy={(toy: Toy) => {
           setToyToEdit(toy);

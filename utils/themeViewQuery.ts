@@ -49,6 +49,7 @@ export const DEFAULT_FILTERS: Filters = {
   releaseYear: "",
   giftOccasion: "",
   giftYear: "",
+  withoutUniverse: false,
 };
 
 export const DEFAULT_THEME_VIEW: ThemeViewState = {
@@ -124,6 +125,7 @@ export function parseThemeView(raw: RawSearch): ThemeViewState {
       giftYear: /^\d{4}$/.test(readOne(raw, "gyear")) ? readOne(raw, "gyear") : "",
       isExposed: readBool(readOne(raw, "exposed")),
       isSoon,
+      withoutUniverse: readBool(readOne(raw, "noUniverse")) === true,
     },
   };
 }
@@ -163,6 +165,7 @@ export function buildThemeViewSearch(
   if (state.filters.isExposed === false) params.set("exposed", "0");
   if (state.filters.isSoon === true) params.set("soon", "1");
   if (state.filters.isSoon === false) params.set("soon", "0");
+  if (state.filters.withoutUniverse) params.set("noUniverse", "1");
 
   return params.toString();
 }

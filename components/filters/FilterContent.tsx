@@ -32,6 +32,7 @@ export default function FilterContent({
   onReleaseYearChange,
   onGiftOccasionChange,
   onGiftYearChange,
+  onWithoutUniverseChange,
   onResetFilters,
   onClearSearch,
   isSearchActive = false,
@@ -104,7 +105,8 @@ export default function FilterContent({
     filters.isSoon !== null ||
     filters.releaseYear ||
     !!filters.giftOccasion ||
-    !!filters.giftYear;
+    !!filters.giftYear ||
+    !!filters.withoutUniverse;
 
   return (
     <>
@@ -144,8 +146,26 @@ export default function FilterContent({
             setGiftYear: onGiftYearChange || (() => {}),
             setExposed: onExposedChange,
             setSoon: onSoonChange,
+            setWithoutUniverse: onWithoutUniverseChange,
           }}
         />
+      )}
+
+      {onWithoutUniverseChange && (
+        <label className="mb-4 flex items-center justify-between gap-3 p-3 rounded-xl border border-border/70 bg-secondary/40 hover:bg-secondary/70 cursor-pointer transition-colors">
+          <div>
+            <div className="text-xs font-bold text-foreground">Sans univers / franchise</div>
+            <div className="text-[11px] text-muted-foreground">
+              Afficher uniquement les jouets à vérifier
+            </div>
+          </div>
+          <input
+            type="checkbox"
+            checked={!!filters.withoutUniverse}
+            onChange={(e) => onWithoutUniverseChange(e.target.checked)}
+            className="w-4 h-4 accent-primary rounded cursor-pointer"
+          />
+        </label>
       )}
 
       <MultiSelectFilter
