@@ -120,6 +120,8 @@ export type Franchise = ReferentialEntity & {
   description: string | null
   parent_franchise_id: string | null
   aliases: string[]
+  accent_color?: string | null
+  image_url?: string | null
   created_at: string
 }
 

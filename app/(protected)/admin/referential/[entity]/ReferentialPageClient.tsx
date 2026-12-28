@@ -202,6 +202,12 @@ function EntityRow({
   const [editName,        setEditName]        = useState(item.name);
   const [editDescription, setEditDescription] = useState(item.description ?? "");
   const [editAliases,     setEditAliases]     = useState((item.aliases ?? []).join(", "));
+  const [editAccentColor, setEditAccentColor] = useState(
+    (item as BaseEntity & { accent_color?: string | null }).accent_color ?? ""
+  );
+  const [editImageUrl, setEditImageUrl] = useState(
+    (item as BaseEntity & { image_url?: string | null }).image_url ?? ""
+  );
 
   async function handleSave() {
     startTransition(async () => {
@@ -211,6 +217,12 @@ function EntityRow({
         name: editName,
         description: editDescription || undefined,
         aliases: editAliases.split(",").map((a) => a.trim()).filter(Boolean),
+        ...(entityType === "franchise"
+          ? {
+              accentColor: editAccentColor.trim() || null,
+              imageUrl: editImageUrl.trim() || null,
+            }
+          : {}),
       });
       if (result.success) {
         notify("success", `"${editName}" mis à jour`);
@@ -242,6 +254,22 @@ function EntityRow({
           className="w-full px-3 py-1.5 rounded border border-white/20 bg-white/10 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
           placeholder={entityType === "franchise" ? "Alias : Jurassic Park, Jurassic World, JP, JW" : "Aliases (séparés par des virgules)"}
         />
+        {entityType === "franchise" && (
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input
+              value={editAccentColor}
+              onChange={(e) => setEditAccentColor(e.target.value)}
+              className="w-full px-3 py-1.5 rounded border border-white/20 bg-white/10 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+              placeholder="Couleur d'accent (#3b82f6)"
+            />
+            <input
+              value={editImageUrl}
+              onChange={(e) => setEditImageUrl(e.target.value)}
+              className="w-full px-3 py-1.5 rounded border border-white/20 bg-white/10 text-white text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+              placeholder="URL image bannière (optionnel)"
+            />
+          </div>
+        )}
         <div className="flex gap-2">
           <button
             onClick={handleSave}

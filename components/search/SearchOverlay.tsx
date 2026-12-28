@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useCallback, useState } from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  faCamera,
   faTimes,
   faSearch,
   faSpinner,
@@ -11,6 +12,7 @@ import { useRouter } from "next/navigation";
 import { createSlug } from "@/utils/slugUtils";
 import { useSearchToys, type ToyWithTheme } from "@/hooks/useSearchToys";
 import { useSearchHistory } from "@/hooks/useSearchHistory";
+import { useScanner } from "@/context/ScannerContext";
 import { SearchResultsList } from "./SearchResultsList";
 import { SearchHistorySection } from "./SearchHistorySection";
 
@@ -26,9 +28,10 @@ export default function SearchOverlay({
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
+  const { openScanner } = useScanner();
   const [viewport, setViewport] = useState({ height: 0, offsetTop: 0 });
 
-  const { query, setQuery, results, isLoading, hasSearched } = useSearchToys();
+  const { query, setQuery, results, universeMatches, isLoading, hasSearched } = useSearchToys();
   const { searchHistory, addToHistory, removeFromHistory, clearAllHistory } =
     useSearchHistory();
 
@@ -104,7 +107,7 @@ export default function SearchOverlay({
         </button>
       </div>
 
-      <div className="px-4 pb-3 shrink-0">
+      <div className="px-4 pb-3 shrink-0 space-y-2.5">
         <div className="relative flex items-center bg-card border-2 border-border rounded-2xl">
           <div className="pl-4 text-muted-foreground">
             <FontAwesomeIcon
@@ -120,9 +123,21 @@ export default function SearchOverlay({
             autoCorrect="off"
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Nom, numéro, thème…"
-            className="search-input w-full bg-transparent py-4 pl-3 pr-4 text-base text-left text-foreground outline-none focus:outline-none focus:ring-0 focus:ring-offset-0 placeholder:text-muted-foreground/60"
+            placeholder="Nom, numéro, univers…"
+            className="search-input w-full bg-transparent py-4 pl-3 pr-2 text-base text-left text-foreground outline-none focus:outline-none focus:ring-0 focus:ring-offset-0 placeholder:text-muted-foreground/60"
           />
+          <button
+            type="button"
+            onClick={() => {
+              handleClose();
+              openScanner();
+            }}
+            aria-label="Scanner un jouet"
+            className="mr-2 px-3 py-2 rounded-xl bg-primary/10 text-primary hover:bg-primary/20 flex items-center gap-1.5 text-xs font-bold shrink-0"
+          >
+            <FontAwesomeIcon icon={faCamera} />
+            Scanner
+          </button>
         </div>
       </div>
 
@@ -131,8 +146,10 @@ export default function SearchOverlay({
           <SearchResultsList
             isLoading={isLoading}
             results={results}
+            universeMatches={universeMatches}
             query={query}
             onSelectToy={handleSelectToy}
+            onSelectUniverse={handleClose}
           />
         ) : (
           <SearchHistorySection

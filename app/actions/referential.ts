@@ -167,6 +167,8 @@ export type UpdateEntityInput = {
   icon?: string;
   sortOrder?: number;
   active?: boolean;
+  accentColor?: string | null;
+  imageUrl?: string | null;
 };
 
 export async function updateReferentialEntity(
@@ -187,6 +189,10 @@ export async function updateReferentialEntity(
   if (input.active !== undefined)      payload.active      = input.active;
   if (input.icon !== undefined && input.entityType === "category") payload.icon = input.icon;
   if (input.sortOrder !== undefined && input.entityType === "category") payload.sort_order = input.sortOrder;
+  if (input.entityType === "franchise") {
+    if (input.accentColor !== undefined) payload.accent_color = input.accentColor;
+    if (input.imageUrl !== undefined)    payload.image_url    = input.imageUrl;
+  }
 
   const parentField = PARENT_ID_FIELD[input.entityType];
   if (parentField && input.parentId !== undefined) {
@@ -198,7 +204,25 @@ export async function updateReferentialEntity(
   }
 
   const { error } = await db.from(table).update(payload).eq("id", input.id);
-  if (error) return { success: false, error: error.message };
+  if (error) {
+    if (
+      input.entityType === "franchise" &&
+      /accent_color|image_url/i.test(error.message || "")
+    ) {
+      delete payload.accent_color;
+      delete payload.image_url;
+      if (Object.keys(payload).length === 0) {
+        return {
+          success: false,
+          error: "Colonnes accent_color / image_url absentes en base (exécutez scripts/migrations/universe_customization.sql)",
+        };
+      }
+      const retry = await db.from(table).update(payload).eq("id", input.id);
+      if (retry.error) return { success: false, error: retry.error.message };
+    } else {
+      return { success: false, error: error.message };
+    }
+  }
 
   revalidatePath("/admin/referential");
   return { success: true, data: undefined };
