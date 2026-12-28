@@ -3,6 +3,7 @@ import { getSupabaseClient } from "@/lib/supabase/client";
 import { useToast } from "@/context/ToastContext";
 import type { Toy } from "@/types/theme";
 import type { ToyFormValues } from "@/components/toys/ToyForm";
+import type { ToyModalInitialPrefill } from "@/types/toyPrefill";
 import { createEmptyToyFormValues, serializeToyFormValues } from "@/components/toys/ToyForm";
 
 export function useToyModal(
@@ -11,7 +12,8 @@ export function useToyModal(
   themeId: string,
   userId: string,
   onSave: (toy: Toy) => void,
-  toy: Toy | null
+  toy: Toy | null,
+  initialPrefill?: ToyModalInitialPrefill | null
 ) {
   const supabase = getSupabaseClient();
   const { showToast } = useToast();
@@ -33,8 +35,23 @@ export function useToyModal(
     });
   }, []);
 
+  const initializedSessionRef = useRef<string | null>(null);
+
   useEffect(() => {
-    if (!isOpen) return;
+    if (!isOpen) {
+      initializedSessionRef.current = null;
+      return;
+    }
+
+    const sessionKey = `${toy?.id ?? "new"}:${userId}`;
+    // Si la session est déjà initialisée (ex: changement de thème dans le sélecteur scan),
+    // mettre simplement à jour `theme_id` sans écraser les champs ni la photo.
+    if (initializedSessionRef.current === sessionKey && !toy) {
+      setForm((prev) => (prev.theme_id === themeId ? prev : { ...prev, theme_id: themeId }));
+      return;
+    }
+    initializedSessionRef.current = sessionKey;
+
     if (toy) {
       // Mode édition : initialiser le formulaire avec les données existantes
       const { id, created_at, ...toyData } = toy;
@@ -101,11 +118,25 @@ export function useToyModal(
         }
       } else setPreviewUrl(null);
     } else {
-      setForm(createEmptyToyFormValues(themeId, userId));
-      setFile(null);
-      setPreviewUrl(null);
+      const empty = createEmptyToyFormValues(themeId, userId);
+      if (initialPrefill) {
+        empty.nom = initialPrefill.suggestedName ?? "";
+        empty._v2_category = initialPrefill.category ?? null;
+        empty._v2_subcategory = initialPrefill.subcategory ?? null;
+        empty._v2_studio = initialPrefill.studio ?? null;
+        empty._v2_franchise = initialPrefill.franchise ?? null;
+        empty._v2_characters = initialPrefill.characters ?? [];
+        empty._v2_location = initialPrefill.location ?? null;
+        empty.numero = initialPrefill.numero ?? null;
+        empty.nb_pieces = initialPrefill.nb_pieces ?? null;
+        empty.release_date = initialPrefill.release_date ?? null;
+        empty.taille = initialPrefill.taille ?? null;
+      }
+      setForm(empty);
+      setFile(initialPrefill?.photoFile ?? null);
+      setPreviewUrl(initialPrefill?.photoPreviewUrl ?? null);
     }
-  }, [isOpen, toy, themeId, userId, supabase]);
+  }, [isOpen, toy, themeId, userId, supabase, initialPrefill, setForm]);
 
 
   useEffect(() => {

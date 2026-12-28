@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import type { Toy } from "@/types/theme";
+import type { Theme, Toy } from "@/types/theme";
 import { FormInput } from "@/components/ui/FormInput";
 import SmartSelect, { type SmartSelectItem } from "@/components/ui/SmartSelect";
 import SmartSelectMulti from "@/components/ui/SmartSelectMulti";
@@ -45,6 +45,11 @@ interface ToyFormProps {
   onSubmit: (e: React.FormEvent) => void;
   onClose: () => void;
   isEditMode?: boolean;
+  themeSelector?: {
+    themes: Theme[];
+    selectedThemeId: string;
+    onSelectTheme: (themeId: string) => void;
+  };
 }
 
 export function createEmptyToyFormValues(
@@ -140,6 +145,7 @@ export default function ToyForm({
   onSubmit,
   onClose,
   isEditMode = false,
+  themeSelector,
 }: ToyFormProps) {
   const legacyProfile = React.useMemo(
     () =>
@@ -472,6 +478,31 @@ export default function ToyForm({
       className="space-y-5"
       noValidate
     >
+      {themeSelector && themeSelector.themes.length > 0 && (
+        <div className="space-y-1.5 p-3 rounded-xl bg-primary/10 border border-primary/25">
+          <label
+            htmlFor="scan-theme-select"
+            className="text-xs font-bold uppercase tracking-wider text-primary block"
+          >
+            Thème du jouet *
+          </label>
+          <select
+            id="scan-theme-select"
+            value={themeSelector.selectedThemeId}
+            onChange={(e) => themeSelector.onSelectTheme(e.target.value)}
+            disabled={loading}
+            className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm font-medium text-foreground focus:outline-none focus:border-primary"
+            required
+          >
+            {themeSelector.themes.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {profile.hint && (
         <p className="text-sm text-muted-foreground bg-secondary/50 border border-border rounded-lg px-3 py-2">
           {profile.hint}
