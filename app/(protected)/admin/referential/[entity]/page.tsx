@@ -51,12 +51,24 @@ export default async function ReferentialEntityPage({
   // Chargement des données selon le type d'entité
   let items: unknown[] = [];
   let tree: unknown[] | null = null;
+  let franchises: unknown[] | undefined;
+  const toyCounts: Record<string, number> = {};
 
   switch (entityType) {
     case "category": {
-      const cats = await getCategoriesV2(supabase);
+      const [cats, frs, toysRes] = await Promise.all([
+        getCategoriesV2(supabase),
+        getFranchises(supabase),
+        supabase.from("toys").select("category_ids").eq("user_id", user.id),
+      ]);
       items = cats;
-      tree  = buildCategoryTree(cats);
+      tree = buildCategoryTree(cats);
+      franchises = frs;
+      for (const row of toysRes.data ?? []) {
+        for (const id of (row as { category_ids?: string[] | null }).category_ids ?? []) {
+          toyCounts[id] = (toyCounts[id] ?? 0) + 1;
+        }
+      }
       break;
     }
     case "studio": {
@@ -66,7 +78,16 @@ export default async function ReferentialEntityPage({
       break;
     }
     case "franchise": {
-      items = await getFranchises(supabase);
+      const [frs, toysRes] = await Promise.all([
+        getFranchises(supabase),
+        supabase.from("toys").select("franchise_ids").eq("user_id", user.id),
+      ]);
+      items = frs;
+      for (const row of toysRes.data ?? []) {
+        for (const id of (row as { franchise_ids?: string[] | null }).franchise_ids ?? []) {
+          toyCounts[id] = (toyCounts[id] ?? 0) + 1;
+        }
+      }
       break;
     }
     case "character": {
@@ -87,6 +108,8 @@ export default async function ReferentialEntityPage({
       label={ENTITY_LABELS[entityType]}
       items={items}
       tree={tree}
+      franchises={franchises}
+      toyCounts={entityType === "category" || entityType === "franchise" ? toyCounts : undefined}
     />
   );
 }

@@ -178,7 +178,7 @@ export async function updateReferentialEntity(
   const { data: { user }, error: userError } = await supabase.auth.getUser();
   if (userError || !user) return { success: false, error: "Non authentifié" };
 
-  const db = supabase as unknown as AnySupabase;
+  const db = createSupabaseAdmin() as unknown as AnySupabase;
   const table = TABLE_MAP[input.entityType];
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const payload: Record<string, any> = {};
@@ -225,6 +225,7 @@ export async function updateReferentialEntity(
   }
 
   revalidatePath("/admin/referential");
+  revalidatePath("/home");
   return { success: true, data: undefined };
 }
 
@@ -298,7 +299,7 @@ export async function mergeReferentialEntities(
 
   // 3. Récupérer les aliases de la source pour les ajouter à la cible
   const table = TABLE_MAP[entityType];
-  const db = supabase as unknown as AnySupabase;
+  const db = createSupabaseAdmin() as unknown as AnySupabase;
   const { data: source } = await db
     .from(table)
     .select("name, aliases")
@@ -327,7 +328,141 @@ export async function mergeReferentialEntities(
   await db.from(table).update({ active: false }).eq("id", sourceId);
 
   revalidatePath("/admin/referential");
+  revalidatePath("/home");
   return { success: true, data: undefined };
+}
+
+// =============================================================================
+// Reclassement en masse d'une sous-catégorie (ex: film -> series ou franchise)
+// =============================================================================
+
+export type ReclassifyCategoryInput = {
+  sourceCategoryId: string;
+  setSeries?: string | null;
+  preserveExistingSeries?: boolean;
+  franchiseAction?: "none" | "existing" | "create";
+  existingFranchiseId?: string | null;
+  newFranchiseName?: string | null;
+  newFranchiseParentId?: string | null;
+  categoryCleanup: "remove" | "replace" | "keep";
+  replacementCategoryId?: string | null;
+  archiveSourceCategory?: boolean;
+};
+
+export async function reclassifyCategoryToToys(
+  input: ReclassifyCategoryInput
+): Promise<ActionResult<{ updatedCount: number; franchiseId: string | null }>> {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+  if (userError || !user) return { success: false, error: "Non authentifié" };
+
+  let resolvedFranchiseId: string | null = null;
+
+  if (input.franchiseAction === "existing" && input.existingFranchiseId) {
+    resolvedFranchiseId = input.existingFranchiseId;
+  } else if (input.franchiseAction === "create" && input.newFranchiseName?.trim()) {
+    const created = await createReferentialEntity({
+      entityType: "franchise",
+      name: input.newFranchiseName.trim(),
+      parentId: input.newFranchiseParentId ?? null,
+    });
+    if (!created.success) return { success: false, error: created.error };
+    resolvedFranchiseId = created.data.id;
+  }
+
+  const userDb = supabase as unknown as AnySupabase;
+  const { data: matchingToys, error: fetchError } = await userDb
+    .from("toys")
+    .select("id, category_ids, franchise_ids, custom_fields_values")
+    .eq("user_id", user.id)
+    .contains("category_ids", [input.sourceCategoryId]);
+
+  if (fetchError) return { success: false, error: fetchError.message };
+
+  const toys = (matchingToys ?? []) as {
+    id: string;
+    category_ids: string[] | null;
+    franchise_ids: string[] | null;
+    custom_fields_values: Record<string, unknown> | null;
+  }[];
+
+  const trimmedSeries = input.setSeries?.trim() || "";
+  const updates = toys.map(async (toy) => {
+    const currentCats = toy.category_ids ?? [];
+    let nextCats = currentCats;
+
+    if (input.categoryCleanup === "remove") {
+      nextCats = currentCats.filter((id) => id !== input.sourceCategoryId);
+    } else if (
+      input.categoryCleanup === "replace" &&
+      input.replacementCategoryId
+    ) {
+      nextCats = Array.from(
+        new Set(
+          currentCats.map((id) =>
+            id === input.sourceCategoryId ? input.replacementCategoryId! : id
+          )
+        )
+      );
+    }
+
+    const currentFranchises = toy.franchise_ids ?? [];
+    const nextFranchises =
+      resolvedFranchiseId && !currentFranchises.includes(resolvedFranchiseId)
+        ? [...currentFranchises, resolvedFranchiseId]
+        : currentFranchises;
+
+    const currentCustom = { ...(toy.custom_fields_values ?? {}) };
+    const existingSeries =
+      typeof currentCustom.series === "string" ? currentCustom.series.trim() : "";
+
+    if (trimmedSeries && (!input.preserveExistingSeries || !existingSeries)) {
+      currentCustom.series = trimmedSeries;
+    }
+
+    const { error: updateErr } = await userDb
+      .from("toys")
+      .update({
+        category_ids: nextCats,
+        franchise_ids: nextFranchises,
+        custom_fields_values: currentCustom,
+      })
+      .eq("id", toy.id)
+      .eq("user_id", user.id);
+
+    if (updateErr) throw new Error(updateErr.message);
+  });
+
+  try {
+    await Promise.all(updates);
+  } catch (err) {
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Erreur lors de la mise à jour des jouets",
+    };
+  }
+
+  if (input.archiveSourceCategory && input.categoryCleanup !== "keep") {
+    const db = createSupabaseAdmin() as unknown as AnySupabase;
+    await db
+      .from("categories_v2")
+      .update({ active: false })
+      .eq("id", input.sourceCategoryId);
+  }
+
+  revalidatePath("/admin/referential");
+  revalidatePath("/admin/referential/category");
+  revalidatePath("/admin/referential/franchise");
+  revalidatePath("/home");
+  revalidatePath("/univers");
+
+  return {
+    success: true,
+    data: { updatedCount: toys.length, franchiseId: resolvedFranchiseId },
+  };
 }
 
 // =============================================================================

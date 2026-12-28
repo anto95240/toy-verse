@@ -73,9 +73,17 @@ export default function HomePageClient({
   const [gridFilter, setGridFilter] = useState("");
   const [, startTransition] = useTransition();
 
+  const hasParentHierarchy = useMemo(
+    () => licenseGroupCatalog.universes.some((u) => u.isParentGroup),
+    [licenseGroupCatalog.universes]
+  );
+
   const activeCatalog = useMemo(
-    () => (groupingMode === "license_group" ? licenseGroupCatalog : franchiseFirstCatalog),
-    [groupingMode, licenseGroupCatalog, franchiseFirstCatalog]
+    () =>
+      hasParentHierarchy && groupingMode === "license_group"
+        ? licenseGroupCatalog
+        : franchiseFirstCatalog,
+    [hasParentHierarchy, groupingMode, licenseGroupCatalog, franchiseFirstCatalog]
   );
 
   const filteredUniverses = useMemo(() => {
@@ -245,7 +253,7 @@ export default function HomePageClient({
                     </button>
                   </div>
 
-                  {viewMode === "universes" && (
+                  {viewMode === "universes" && hasParentHierarchy && (
                     <div
                       className="inline-flex items-center gap-1 p-1 bg-secondary/50 border border-border/50 rounded-xl"
                       role="group"
@@ -271,7 +279,7 @@ export default function HomePageClient({
                             : "text-muted-foreground hover:text-foreground"
                         }`}
                       >
-                        Licences parentes
+                        Univers parents
                       </button>
                     </div>
                   )}

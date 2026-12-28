@@ -92,6 +92,25 @@ function getRootFranchise(
   return current;
 }
 
+function isAncestorInSet(
+  candidateId: string,
+  allIdsOnToy: string[],
+  byId: Map<string, UniverseRecord>
+): boolean {
+  for (const otherId of allIdsOnToy) {
+    if (otherId === candidateId) continue;
+    let curr = byId.get(otherId);
+    const visited = new Set<string>();
+    while (curr?.parent_franchise_id) {
+      if (curr.parent_franchise_id === candidateId) return true;
+      if (visited.has(curr.parent_franchise_id)) break;
+      visited.add(curr.parent_franchise_id);
+      curr = byId.get(curr.parent_franchise_id);
+    }
+  }
+  return false;
+}
+
 export function buildUniverseCatalog(params: {
   toys: Toy[];
   themes: Theme[];
@@ -170,7 +189,7 @@ export function buildUniverseCatalog(params: {
           target: root,
           childId: root.id !== f.id ? f.id : undefined,
         });
-      } else {
+      } else if (!isAncestorInSet(fid, rawFranchiseIds, franchiseById)) {
         targetRecordsForToy.set(f.id, { target: f });
       }
     }
