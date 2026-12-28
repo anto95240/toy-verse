@@ -58,7 +58,7 @@ export function ProfileStatsDashboard({
   customProfiles,
 }: ProfileStatsDashboardProps) {
   const [scope, setScope] = useState<"all" | "collection" | "wishlist">("all");
-  const [yearAxis, setYearAxis] = useState<"added" | "release">("added");
+  const [yearAxis, setYearAxis] = useState<"release" | "added">("release");
 
   const customProfilesById = useMemo(() => {
     const map = new Map<string, ThemeProfile>();
@@ -193,8 +193,8 @@ export function ProfileStatsDashboard({
           </span>
           {(
             [
-              { id: "added", label: "Année d'ajout" },
               { id: "release", label: "Année de sortie" },
+              { id: "added", label: "Année d'ajout" },
             ] as const
           ).map((opt) => (
             <button

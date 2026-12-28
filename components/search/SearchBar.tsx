@@ -97,6 +97,9 @@ export default function SearchBar({
           onChange={(e) => setQuery(e.target.value)}
           onFocus={handleFocus}
           placeholder={placeholder}
+          autoComplete="off"
+          data-lpignore="true"
+          suppressHydrationWarning
           className="search-input w-full bg-transparent py-3 px-3 text-sm text-foreground placeholder:text-muted-foreground/60 outline-none focus:outline-none focus:ring-0 focus:ring-offset-0 font-text"
         />
         {query && (

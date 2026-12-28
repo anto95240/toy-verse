@@ -121,6 +121,8 @@ export default function SearchOverlay({
             enterKeyHint="search"
             autoComplete="off"
             autoCorrect="off"
+            data-lpignore="true"
+            suppressHydrationWarning
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Nom, numéro, univers…"

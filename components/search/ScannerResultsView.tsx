@@ -53,7 +53,7 @@ export async function compressImageForScan(
       const img = new Image();
       img.onerror = () => reject(new Error("Format d'image invalide"));
       img.onload = () => {
-        const maxDim = 1024;
+        const maxDim = 768;
         const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
         const width = Math.max(1, Math.round(img.width * scale));
         const height = Math.max(1, Math.round(img.height * scale));
@@ -62,7 +62,7 @@ export async function compressImageForScan(
         canvas.height = height;
         const ctx = canvas.getContext("2d");
         ctx?.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.82);
+        const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
         resolve({ base64: dataUrl, previewUrl: dataUrl });
       };
       img.src = String(reader.result);
