@@ -47,6 +47,11 @@ function isFieldFilled(toy: Toy, key: FieldKey): boolean {
       );
     case "franchise":
       return (toy.franchise_ids?.filter(Boolean).length ?? 0) > 0;
+    case "series":
+      return Boolean(
+        toy.custom_fields_values?.series &&
+          String(toy.custom_fields_values.series).trim()
+      );
     case "characters":
       return (toy.character_ids?.filter(Boolean).length ?? 0) > 0;
     case "location":
@@ -63,6 +68,7 @@ const DEFAULT_LABELS: Record<FieldKey, string> = {
   nb_pieces: "Pièces",
   subcategory: "Sous-catégorie",
   franchise: "Franchise",
+  series: "Film / Série",
   characters: "Personnage(s)",
   studio: "Studio",
   taille: "Taille",
@@ -71,6 +77,7 @@ const DEFAULT_LABELS: Record<FieldKey, string> = {
 
 const OPTIONAL_PRIMARY_FIELDS = new Set<FieldKey>([
   "franchise",
+  "series",
   "characters",
   "subcategory",
 ]);

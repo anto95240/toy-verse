@@ -3,7 +3,9 @@ import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faPen, faTrash } from "@fortawesome/free-solid-svg-icons";
 import { buildExploreUrl, type ExploreEntityType } from "@/utils/toyExplore";
+import { createSlug } from "@/utils/slugUtils";
 import {
+  applyManufacturerProfile,
   getThemeProfile,
   getFieldLabel,
   themeHasOccasionYear,
@@ -33,10 +35,11 @@ type ToyLike = {
   gift_occasion?: string | null;
   taille?: string | number | null;
   theme_name?: string | null;
+  custom_fields_values?: Record<string, unknown> | null;
   v2_data?: {
     category_ids?: { id: string; name: string }[];
     studio_ids?: { id: string; name: string }[];
-    franchise_ids?: { id: string; name: string }[];
+    franchise_ids?: { id: string; name: string; slug?: string }[];
     character_ids?: { id: string; name: string }[];
     location_ids?: { id: string; name: string }[];
   };
@@ -47,9 +50,11 @@ function resolveToyFields(toy: ToyLike) {
   const cat = v2?.category_ids?.[0];
   const sub = v2?.category_ids?.[1];
   const stu = v2?.studio_ids?.[0];
-  const fra = v2?.franchise_ids?.[0];
+  const fras = (v2?.franchise_ids ?? []).filter((f) => f?.name);
   const loc = v2?.location_ids?.[0];
   const chars = (v2?.character_ids ?? []).filter((c) => c?.name);
+  const rawSeries = toy.custom_fields_values?.series;
+  const series = rawSeries ? String(rawSeries).trim() || null : null;
 
   return {
     category: cat?.name || toy.categorie || null,
@@ -58,8 +63,8 @@ function resolveToyFields(toy: ToyLike) {
     subcategoryId: sub?.id || null,
     studio: stu?.name || toy.studio || null,
     studioId: stu?.id || toy.studio || null,
-    franchise: fra?.name || null,
-    franchiseId: fra?.id || null,
+    franchiseItems: fras,
+    series,
     characters: chars.map((c) => c.name),
     characterItems: chars,
     location: loc?.name || null,
@@ -92,10 +97,10 @@ export const ToyCategories = ({
   toy: ToyLike;
   themeName?: string | null;
 }) => {
-  const profile = useMemo(
-    () => getThemeProfile(themeName || toy.theme_name || ""),
-    [themeName, toy.theme_name]
-  );
+  const profile = useMemo(() => {
+    const name = themeName || toy.theme_name || "";
+    return applyManufacturerProfile(getThemeProfile(name), name);
+  }, [themeName, toy.theme_name]);
   const fields = resolveToyFields(toy);
   const keys = glanceKeys(profile);
 
@@ -149,15 +154,17 @@ export const ToyCategories = ({
           },
         ],
       });
-    } else if (key === "franchise" && fields.franchise) {
+    } else if (key === "franchise" && fields.franchiseItems.length > 0) {
       parts.push({
-        text: fields.franchise,
-        links: [
-          {
-            text: fields.franchise,
-            href: linkFor("franchise", fields.franchiseId, fields.franchise),
-          },
-        ],
+        text: fields.franchiseItems.map((f) => f.name).join(", "),
+        links: fields.franchiseItems.map((f) => ({
+          text: f.name,
+          href: `/univers/${f.slug || createSlug(f.name)}`,
+        })),
+      });
+    } else if (key === "series" && fields.series) {
+      parts.push({
+        text: fields.series,
       });
     } else if (key === "characters" && fields.characterItems.length > 0) {
       const topChars = fields.characterItems.slice(0, 2);
@@ -267,10 +274,10 @@ export const ToySpecs = ({
   themeName?: string | null;
   hideNumero?: boolean;
 }) => {
-  const profile = useMemo(
-    () => getThemeProfile(themeName || toy.theme_name || ""),
-    [themeName, toy.theme_name]
-  );
+  const profile = useMemo(() => {
+    const name = themeName || toy.theme_name || "";
+    return applyManufacturerProfile(getThemeProfile(name), name);
+  }, [themeName, toy.theme_name]);
   const fields = resolveToyFields(toy);
   const show = (key: FieldKey) => !profile.hiddenFields.includes(key);
 

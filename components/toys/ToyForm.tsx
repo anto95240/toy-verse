@@ -26,7 +26,7 @@ export type ToyFormValues = Omit<Toy, "id" | "created_at"> & {
   _v2_category: SmartSelectItem | null;
   _v2_subcategory: SmartSelectItem | null;
   _v2_studio: SmartSelectItem | null;
-  _v2_franchise: SmartSelectItem | null;
+  _v2_franchises: SmartSelectItem[];
   _v2_characters: SmartSelectItem[];
   _v2_location: SmartSelectItem | null;
   custom_fields_values?: Record<string, unknown> | null;
@@ -79,7 +79,7 @@ export function createEmptyToyFormValues(
     _v2_category: null,
     _v2_subcategory: null,
     _v2_studio: null,
-    _v2_franchise: null,
+    _v2_franchises: [],
     _v2_characters: [],
     _v2_location: null,
     custom_fields_values: {},
@@ -91,7 +91,9 @@ export function serializeToyFormValues(
 ): Omit<Toy, "id" | "created_at"> {
   const legacyStudioParts: string[] = [];
   if (form._v2_studio) legacyStudioParts.push(form._v2_studio.name);
-  if (form._v2_franchise) legacyStudioParts.push(form._v2_franchise.name);
+  if (form._v2_franchises.length > 0) {
+    legacyStudioParts.push(...form._v2_franchises.map((f) => f.name));
+  }
   const legacyStudio = legacyStudioParts.length > 0
     ? legacyStudioParts.join(" / ")
     : form.studio || "";
@@ -116,7 +118,7 @@ export function serializeToyFormValues(
       ...(form._v2_subcategory ? [form._v2_subcategory.id] : []),
     ],
     studio_ids: form._v2_studio ? [form._v2_studio.id] : [],
-    franchise_ids: form._v2_franchise ? [form._v2_franchise.id] : [],
+    franchise_ids: form._v2_franchises.map((f) => f.id),
     character_ids: form._v2_characters.map((c) => c.id),
     location_ids: form._v2_location ? [form._v2_location.id] : [],
     custom_fields_values: form.custom_fields_values || {},
@@ -128,6 +130,7 @@ const ALL_FIELDS: FieldKey[] = [
   "nb_pieces",
   "subcategory",
   "franchise",
+  "series",
   "characters",
   "studio",
   "taille",
@@ -296,14 +299,26 @@ export default function ToyForm({
         );
       case "franchise":
         return (
-          <SmartSelect
+          <SmartSelectMulti
             key="franchise"
             id="franchise"
             entityType="franchise"
-            label={lbl("franchise", "Franchise")}
-            placeholder={ph("franchise", "Rechercher une franchise...")}
-            value={form._v2_franchise}
-            onChange={(item) => updateField("_v2_franchise", item)}
+            label={lbl("franchise", "Univers / Franchise(s)")}
+            placeholder={ph("franchise", "Ex. Disney, Toy Story, Star Wars…")}
+            values={form._v2_franchises}
+            onChange={(items) => updateField("_v2_franchises", items)}
+            disabled={loading}
+          />
+        );
+      case "series":
+        return (
+          <FormInput
+            key="series"
+            id="series"
+            label={lbl("series", "Film / Série / Sous-univers")}
+            placeholder={ph("series", "Ex. Toy Story, Avengers, The Mandalorian…")}
+            value={(form.custom_fields_values?.series as string) || ""}
+            onChange={(v) => updateCustomField("series", v.trim() ? v : null)}
             disabled={loading}
           />
         );
@@ -380,7 +395,9 @@ export default function ToyForm({
   };
 
   const renderCustomFields = () => {
-    const customFieldsDef = profile.custom_fields_definition || [];
+    const customFieldsDef = (profile.custom_fields_definition || []).filter(
+      (d) => d.id !== "series"
+    );
     if (customFieldsDef.length === 0) return null;
     return (
       <div className="pt-2 space-y-4">

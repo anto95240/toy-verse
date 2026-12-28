@@ -4,8 +4,9 @@ import { ALL_FIELDS } from "./ThemeProfileFormModal";
 const FIELD_EXAMPLES: Record<string, { label: string; example: string }> = {
   numero: { label: "Numéro de set", example: "75313" },
   nb_pieces: { label: "Nombre de pièces", example: "854" },
-  subcategory: { label: "Gamme", example: "Technic, Icons, City…" },
-  franchise: { label: "Univers", example: "Star Wars, Marvel…" },
+  subcategory: { label: "Format / Type", example: "Articulée, Statique, Technic…" },
+  franchise: { label: "Univers / Franchise(s)", example: "Disney, Star Wars, Marvel…" },
+  series: { label: "Film / Série / Sous-univers", example: "Toy Story, Avengers, The Mandalorian…" },
   characters: { label: "Personnage", example: "Luke Skywalker" },
   studio: { label: "Fabricant", example: "Hasbro, Bandai…" },
   taille: { label: "Échelle", example: "1/43, 18 cm…" },

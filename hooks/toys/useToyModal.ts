@@ -66,7 +66,7 @@ export function useToyModal(
         _v2_category:    null,
         _v2_subcategory: null,
         _v2_studio:      null,
-        _v2_franchise:   null,
+        _v2_franchises:  [],
         _v2_characters:  [],
         _v2_location:    null,
       };
@@ -99,7 +99,7 @@ export function useToyModal(
               _v2_category:    resolved.categories?.[0]  ? { id: resolved.categories[0].id,  name: resolved.categories[0].name,  slug: resolved.categories[0].slug  } : null,
               _v2_subcategory: resolved.categories?.[1]  ? { id: resolved.categories[1].id,  name: resolved.categories[1].name,  slug: resolved.categories[1].slug  } : null,
               _v2_studio:      resolved.studios?.[0]     ? { id: resolved.studios[0].id,      name: resolved.studios[0].name,      slug: resolved.studios[0].slug      } : null,
-              _v2_franchise:   resolved.franchises?.[0]  ? { id: resolved.franchises[0].id,   name: resolved.franchises[0].name,   slug: resolved.franchises[0].slug   } : null,
+              _v2_franchises:  (resolved.franchises ?? []).map((f: { id: string; name: string; slug: string }) => ({ id: f.id, name: f.name, slug: f.slug })),
               _v2_characters:  (resolved.characters ?? []).map((c: { id: string; name: string; slug: string }) => ({ id: c.id, name: c.name, slug: c.slug })),
               _v2_location:    resolved.locations?.[0]   ? { id: resolved.locations[0].id,    name: resolved.locations[0].name,    slug: resolved.locations[0].slug    } : null,
             }));
@@ -124,7 +124,12 @@ export function useToyModal(
         empty._v2_category = initialPrefill.category ?? null;
         empty._v2_subcategory = initialPrefill.subcategory ?? null;
         empty._v2_studio = initialPrefill.studio ?? null;
-        empty._v2_franchise = initialPrefill.franchise ?? null;
+        empty._v2_franchises =
+          initialPrefill.franchises && initialPrefill.franchises.length > 0
+            ? initialPrefill.franchises
+            : initialPrefill.franchise
+              ? [initialPrefill.franchise]
+              : [];
         empty._v2_characters = initialPrefill.characters ?? [];
         empty._v2_location = initialPrefill.location ?? null;
         empty.numero = initialPrefill.numero ?? null;
@@ -163,7 +168,7 @@ export function useToyModal(
         ...(current._v2_subcategory ? [{ id: current._v2_subcategory.id, name: current._v2_subcategory.name }] : []),
       ],
       studio_ids: current._v2_studio ? [{ id: current._v2_studio.id, name: current._v2_studio.name }] : [],
-      franchise_ids: current._v2_franchise ? [{ id: current._v2_franchise.id, name: current._v2_franchise.name }] : [],
+      franchise_ids: current._v2_franchises.map((f) => ({ id: f.id, name: f.name, slug: f.slug })),
       character_ids: current._v2_characters.map((c) => ({ id: c.id, name: c.name })),
       location_ids: current._v2_location ? [{ id: current._v2_location.id, name: current._v2_location.name }] : [],
     };
