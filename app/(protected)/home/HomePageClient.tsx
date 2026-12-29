@@ -36,6 +36,31 @@ interface UniverseCatalogPayload {
   themesWithoutUniverse: ThemeWithoutUniverseItem[];
 }
 
+const GROUPING_OPTIONS: Array<{
+  mode: UniverseGroupingMode;
+  label: string;
+  description: string;
+}> = [
+    {
+      mode: "license_group",
+      label: "Univers",
+      description:
+        "Grands univers racines (Disney, Pixar, Star Wars, DC Comics…), incluant les jouets de leurs sous-franchises.",
+    },
+    {
+      mode: "franchise_first",
+      label: "Franchises",
+      description:
+        "Sous-licences et sagas rattachées à un univers parent (ex. Batman, Les Gardiens de la Galaxie, How to Train Your Dragon).",
+    },
+    {
+      mode: "series_group",
+      label: "Films",
+      description:
+        "Regroupe vos jouets par le champ « Film / Série / Sous-univers » (ex. Toy Story, Cars, Zootopie, Vaiana).",
+    },
+  ];
+
 interface HomePageClientProps {
   initialThemes: Theme[];
   userId: string;
@@ -48,6 +73,7 @@ interface HomePageClientProps {
   initialPinnedShortcuts?: PinnedShortcut[];
   franchiseFirstCatalog?: UniverseCatalogPayload;
   licenseGroupCatalog?: UniverseCatalogPayload;
+  seriesGroupCatalog?: UniverseCatalogPayload;
 }
 
 export default function HomePageClient({
@@ -58,10 +84,11 @@ export default function HomePageClient({
   wishlistCount = 0,
   totalToysCount = 0,
   initialViewMode = "themes",
-  initialGroupingMode = "franchise_first",
+  initialGroupingMode = "license_group",
   initialPinnedShortcuts = [],
   franchiseFirstCatalog = { universes: [], themesWithoutUniverse: [] },
   licenseGroupCatalog = { universes: [], themesWithoutUniverse: [] },
+  seriesGroupCatalog = { universes: [], themesWithoutUniverse: [] },
 }: HomePageClientProps) {
   const router = useRouter();
   const { searchResults, isSearching, navigateToTheme } = useHomeLogic(initialThemes);
@@ -73,17 +100,17 @@ export default function HomePageClient({
   const [gridFilter, setGridFilter] = useState("");
   const [, startTransition] = useTransition();
 
-  const hasParentHierarchy = useMemo(
-    () => licenseGroupCatalog.universes.some((u) => u.isParentGroup),
-    [licenseGroupCatalog.universes]
-  );
+  const activeCatalog = useMemo(() => {
+    if (groupingMode === "series_group") return seriesGroupCatalog;
+    if (groupingMode === "license_group") return licenseGroupCatalog;
+    return franchiseFirstCatalog;
+  }, [groupingMode, seriesGroupCatalog, licenseGroupCatalog, franchiseFirstCatalog]);
 
-  const activeCatalog = useMemo(
+  const activeGroupingOption = useMemo(
     () =>
-      hasParentHierarchy && groupingMode === "license_group"
-        ? licenseGroupCatalog
-        : franchiseFirstCatalog,
-    [hasParentHierarchy, groupingMode, licenseGroupCatalog, franchiseFirstCatalog]
+      GROUPING_OPTIONS.find((opt) => opt.mode === groupingMode) ??
+      GROUPING_OPTIONS[0],
+    [groupingMode]
   );
 
   const filteredUniverses = useMemo(() => {
@@ -110,34 +137,31 @@ export default function HomePageClient({
   };
 
   const handleAddShortcut = (shortcut: PinnedShortcut) => {
-    setPinnedShortcuts((prev) => {
-      const next = [shortcut, ...prev.filter((s) => s.id !== shortcut.id)].slice(0, 12);
-      startTransition(() => {
-        void savePinnedShortcuts(next);
-      });
-      return next;
+    const next = [shortcut, ...pinnedShortcuts.filter((s) => s.id !== shortcut.id)].slice(0, 12);
+    setPinnedShortcuts(next);
+    startTransition(() => {
+      void savePinnedShortcuts(next);
     });
   };
 
   const handleRemoveShortcut = (id: string) => {
-    setPinnedShortcuts((prev) => {
-      const next = prev.filter((s) => s.id !== id);
-      startTransition(() => {
-        void savePinnedShortcuts(next);
-      });
-      return next;
+    const next = pinnedShortcuts.filter((s) => s.id !== id);
+    setPinnedShortcuts(next);
+    startTransition(() => {
+      void savePinnedShortcuts(next);
     });
   };
 
   const handleToggleUniversePin = (universe: UniverseCatalogItem) => {
-    const id = `universe:${universe.slug}`;
+    const isFilm = universe.kind === "film";
+    const id = isFilm ? `film:${universe.slug}` : `universe:${universe.slug}`;
     if (pinnedIdSet.has(id)) handleRemoveShortcut(id);
     else {
       handleAddShortcut({
         id,
         label: universe.name,
-        subtitle: `Univers · ${universe.totalCount} jouets`,
-        href: `/univers/${universe.slug}`,
+        subtitle: `${isFilm ? "Film / Série" : "Univers"} · ${universe.totalCount} jouets`,
+        href: universe.href || `/univers/${universe.slug}`,
         kind: "universe",
         accentColor: universe.accentColor,
         universeSlug: universe.slug,
@@ -174,7 +198,7 @@ export default function HomePageClient({
                     <strong className="text-foreground">{totalToysCount}</strong> jouets répartis dans{" "}
                     <strong className="text-foreground">{initialThemes.length}</strong> thème
                     {initialThemes.length > 1 ? "s" : ""} et{" "}
-                    <strong className="text-foreground">{franchiseFirstCatalog.universes.length}</strong>{" "}
+                    <strong className="text-foreground">{licenseGroupCatalog.universes.length}</strong>{" "}
                     univers
                   </p>
                 </div>
@@ -205,117 +229,136 @@ export default function HomePageClient({
 
               <PinnedShortcutsSection
                 shortcuts={pinnedShortcuts}
-                universes={franchiseFirstCatalog.universes}
+                universes={[
+                  ...licenseGroupCatalog.universes,
+                  ...franchiseFirstCatalog.universes.filter(
+                    (f) => !licenseGroupCatalog.universes.some((u) => u.id === f.id)
+                  ),
+                ]}
                 themes={initialThemes}
                 onAddShortcut={handleAddShortcut}
                 onRemoveShortcut={handleRemoveShortcut}
               />
 
               {/* Barre de bascule & filtrage rapide */}
-              <div className="mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-card/80 border border-border/60 rounded-2xl p-3 shadow-sm">
-                <div className="flex flex-wrap items-center gap-2.5">
-                  <div
-                    className="inline-flex p-1 bg-secondary/60 border border-border/50 rounded-xl"
-                    role="tablist"
-                    aria-label="Mode d'affichage de l'accueil"
-                  >
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={viewMode === "themes"}
-                      onClick={() => handleViewModeChange("themes")}
-                      title="Afficher par type de jouet (Lego, Funko Pop, Figurines…)"
-                      className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-bold transition-all ${
-                        viewMode === "themes"
-                          ? "bg-background text-primary shadow-sm ring-1 ring-border/50"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      Par thèmes
-                      <span className="text-xs opacity-75">({initialThemes.length})</span>
-                    </button>
-                    <button
-                      type="button"
-                      role="tab"
-                      aria-selected={viewMode === "universes"}
-                      onClick={() => handleViewModeChange("universes")}
-                      title="Afficher par franchise ou licence (Star Wars, Marvel, Disney…)"
-                      className={`flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-bold transition-all ${
-                        viewMode === "universes"
-                          ? "bg-background text-primary shadow-sm ring-1 ring-border/50"
-                          : "text-muted-foreground hover:text-foreground"
-                      }`}
-                    >
-                      Par univers
-                      <span className="text-xs opacity-75">
-                        ({activeCatalog.universes.length})
-                      </span>
-                    </button>
-                  </div>
-
-                  {viewMode === "universes" && hasParentHierarchy && (
+              <div className="mb-6 bg-card/80 border border-border/60 rounded-2xl p-3 shadow-sm space-y-2.5">
+                <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <div
-                      className="inline-flex items-center gap-1 p-1 bg-secondary/50 border border-border/50 rounded-xl"
-                      role="group"
-                      aria-label="Regroupement des univers"
+                      className="inline-flex p-1 bg-secondary/60 border border-border/50 rounded-xl"
+                      role="tablist"
+                      aria-label="Mode d'affichage de l'accueil"
                     >
                       <button
                         type="button"
-                        onClick={() => handleGroupingModeChange("franchise_first")}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                          groupingMode === "franchise_first"
-                            ? "bg-background text-foreground shadow-sm"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
+                        role="tab"
+                        aria-selected={viewMode === "themes"}
+                        onClick={() => handleViewModeChange("themes")}
+                        title="Afficher par type de jouet (Lego, Funko Pop, Figurines…)"
+                        className={`group relative flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-bold transition-all ${viewMode === "themes"
+                          ? "bg-background text-primary shadow-sm ring-1 ring-border/50"
+                          : "text-muted-foreground hover:text-foreground"
+                          }`}
                       >
-                        Franchises
+                        Par thèmes
+                        <span className="text-xs opacity-75">({initialThemes.length})</span>
+                        <span className="hidden md:block pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 absolute left-0 bottom-full mb-2 z-30 w-64 p-2.5 rounded-xl bg-popover text-popover-foreground border border-border shadow-xl text-[11px] leading-snug font-normal text-left">
+                          Regroupe vos jouets par gamme ou type de collection (Lego, Funko Pop, Figurines, Voitures…).
+                        </span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => handleGroupingModeChange("license_group")}
-                        className={`px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${
-                          groupingMode === "license_group"
-                            ? "bg-background text-foreground shadow-sm"
-                            : "text-muted-foreground hover:text-foreground"
-                        }`}
+                        role="tab"
+                        aria-selected={viewMode === "universes"}
+                        onClick={() => handleViewModeChange("universes")}
+                        title="Afficher par franchise, univers parent ou film/série"
+                        className={`group relative flex items-center gap-2 px-3.5 py-2 rounded-lg text-sm font-bold transition-all ${viewMode === "universes"
+                          ? "bg-background text-primary shadow-sm ring-1 ring-border/50"
+                          : "text-muted-foreground hover:text-foreground"
+                          }`}
                       >
-                        Univers parents
+                        Par univers
+                        <span className="text-xs opacity-75">
+                          (
+                          {viewMode === "universes"
+                            ? activeCatalog.universes.length
+                            : licenseGroupCatalog.universes.length}
+                          )
+                        </span>
+                        <span className="hidden md:block pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 absolute left-0 bottom-full mb-2 z-30 w-64 p-2.5 rounded-xl bg-popover text-popover-foreground border border-border shadow-xl text-[11px] leading-snug font-normal text-left">
+                          Explore vos jouets selon leur licence, leur grand univers ou leur film / série.
+                        </span>
                       </button>
                     </div>
-                  )}
+
+                    {viewMode === "universes" && (
+                      <div
+                        className="inline-flex items-center gap-1 p-1 bg-secondary/50 border border-border/50 rounded-xl"
+                        role="group"
+                        aria-label="Regroupement des univers"
+                      >
+                        {GROUPING_OPTIONS.map((opt) => (
+                          <button
+                            key={opt.mode}
+                            type="button"
+                            onClick={() => handleGroupingModeChange(opt.mode)}
+                            title={opt.description}
+                            className={`group relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${groupingMode === opt.mode
+                              ? "bg-background text-foreground shadow-sm"
+                              : "text-muted-foreground hover:text-foreground"
+                              }`}
+                          >
+                            {opt.label}
+                            <span className="hidden md:block pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-30 w-64 p-2.5 rounded-xl bg-popover text-popover-foreground border border-border shadow-xl text-[11px] leading-snug font-normal text-left">
+                              {opt.description}
+                            </span>
+                          </button>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Filtre instantané des thèmes / univers affichés */}
+                  <div className="relative w-full lg:w-72">
+                    <FontAwesomeIcon
+                      icon={faSearch}
+                      className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs pointer-events-none"
+                    />
+                    <input
+                      type="text"
+                      value={gridFilter}
+                      onChange={(e) => setGridFilter(e.target.value)}
+                      autoComplete="off"
+                      data-lpignore="true"
+                      suppressHydrationWarning
+                      placeholder={
+                        viewMode === "universes"
+                          ? groupingMode === "series_group"
+                            ? "Filtrer un film ou une série…"
+                            : "Filtrer un univers…"
+                          : "Filtrer un thème…"
+                      }
+                      className="w-full pl-8 pr-8 py-2 text-sm bg-secondary/70 border border-border/50 rounded-xl focus:ring-2 focus:ring-primary/20 outline-none"
+                    />
+                    {gridFilter && (
+                      <button
+                        type="button"
+                        onClick={() => setGridFilter("")}
+                        aria-label="Effacer le filtre"
+                        className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
+                      >
+                        <FontAwesomeIcon icon={faTimes} className="text-xs" />
+                      </button>
+                    )}
+                  </div>
                 </div>
 
-                {/* Filtre instantané des thèmes / univers affichés */}
-                <div className="relative w-full lg:w-72">
-                  <FontAwesomeIcon
-                    icon={faSearch}
-                    className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-xs pointer-events-none"
-                  />
-                  <input
-                    type="text"
-                    value={gridFilter}
-                    onChange={(e) => setGridFilter(e.target.value)}
-                    autoComplete="off"
-                    data-lpignore="true"
-                    suppressHydrationWarning
-                    placeholder={
-                      viewMode === "universes"
-                        ? "Filtrer un univers…"
-                        : "Filtrer un thème…"
-                    }
-                    className="w-full pl-8 pr-8 py-2 text-sm bg-secondary/70 border border-border/50 rounded-xl focus:ring-2 focus:ring-primary/20 outline-none"
-                  />
-                  {gridFilter && (
-                    <button
-                      type="button"
-                      onClick={() => setGridFilter("")}
-                      aria-label="Effacer le filtre"
-                      className="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
-                    >
-                      <FontAwesomeIcon icon={faTimes} className="text-xs" />
-                    </button>
-                  )}
-                </div>
+                {viewMode === "universes" && (
+                  <p className="text-xs text-muted-foreground px-1">
+                    <span className="font-semibold text-foreground">{activeGroupingOption.label} :</span>{" "}
+                    {activeGroupingOption.description}
+                  </p>
+                )}
               </div>
 
               {viewMode === "themes" ? (
@@ -326,39 +369,65 @@ export default function HomePageClient({
                   filterQuery={gridFilter}
                 />
               ) : (
-                <div className="space-y-10 pb-20 xl:pb-6">
+                <div className="space-y-6 pb-20 xl:pb-6">
                   {filteredUniverses.length > 0 ? (
                     <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-                      {filteredUniverses.map((universe) => (
-                        <UniverseCard
-                          key={universe.id}
-                          universe={universe}
-                          isPinned={pinnedIdSet.has(`universe:${universe.slug}`)}
-                          onTogglePin={handleToggleUniversePin}
-                        />
-                      ))}
+                      {filteredUniverses.map((universe) => {
+                        const pinKey =
+                          universe.kind === "film"
+                            ? `film:${universe.slug}`
+                            : `universe:${universe.slug}`;
+                        return (
+                          <UniverseCard
+                            key={universe.id}
+                            universe={universe}
+                            isPinned={pinnedIdSet.has(pinKey)}
+                            onTogglePin={handleToggleUniversePin}
+                          />
+                        );
+                      })}
                     </ul>
                   ) : (
                     <div className="bg-card/70 border border-dashed border-border rounded-2xl p-8 text-center space-y-3">
                       <p className="font-semibold text-foreground">
                         {gridFilter
-                          ? `Aucun univers ne correspond à « ${gridFilter} »`
-                          : "Aucun univers associé pour le moment"}
+                          ? `Aucun résultat pour « ${gridFilter} »`
+                          : groupingMode === "series_group"
+                            ? "Aucun film ou série renseigné pour le moment"
+                            : groupingMode === "franchise_first"
+                              ? "Aucune sous-franchise rattachée à un univers parent pour le moment"
+                              : "Aucun univers associé pour le moment"}
                       </p>
                       <p className="text-sm text-muted-foreground max-w-md mx-auto">
                         {gridFilter
                           ? "Essayez un autre mot-clé ou réinitialisez le filtre."
-                          : "Renseignez le champ Franchise sur vos jouets pour les voir regroupés par univers ici."}
+                          : groupingMode === "series_group"
+                            ? "Renseignez « Film / Série / Sous-univers » sur vos jouets ou utilisez Administration › Organiser."
+                            : groupingMode === "franchise_first"
+                              ? "Rattachez une sous-franchise à un univers parent (ex. Batman → DC Comics) dans Administration › Organiser."
+                              : "Renseignez le champ Univers / Franchise sur vos jouets pour les voir regroupés ici."}
                       </p>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          gridFilter ? setGridFilter("") : handleViewModeChange("themes")
-                        }
-                        className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-bold"
-                      >
-                        {gridFilter ? "Effacer le filtre" : "Revenir à la vue Par thèmes"}
-                      </button>
+                      <div className="flex flex-wrap justify-center gap-2">
+                        {!gridFilter &&
+                          (groupingMode === "series_group" ||
+                            groupingMode === "franchise_first") && (
+                            <Link
+                              href="/admin/referential/organize"
+                              className="px-4 py-2 rounded-xl bg-secondary text-foreground border border-border text-sm font-semibold hover:border-primary"
+                            >
+                              Ouvrir Organiser
+                            </Link>
+                          )}
+                        <button
+                          type="button"
+                          onClick={() =>
+                            gridFilter ? setGridFilter("") : handleViewModeChange("themes")
+                          }
+                          className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-sm font-bold"
+                        >
+                          {gridFilter ? "Effacer le filtre" : "Revenir à la vue Par thèmes"}
+                        </button>
+                      </div>
                     </div>
                   )}
 

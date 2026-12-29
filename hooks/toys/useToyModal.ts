@@ -130,6 +130,12 @@ export function useToyModal(
             : initialPrefill.franchise
               ? [initialPrefill.franchise]
               : [];
+        if (initialPrefill.series?.trim()) {
+          empty.custom_fields_values = {
+            ...(empty.custom_fields_values ?? {}),
+            series: initialPrefill.series.trim(),
+          };
+        }
         empty._v2_characters = initialPrefill.characters ?? [];
         empty._v2_location = initialPrefill.location ?? null;
         empty.numero = initialPrefill.numero ?? null;

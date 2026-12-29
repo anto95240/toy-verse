@@ -44,7 +44,10 @@ export function UniverseCard({
         />
       </button>
 
-      <Link href={`/univers/${universe.slug}`} className="flex-1 flex flex-col p-4 sm:p-5">
+      <Link
+        href={universe.href || `/univers/${universe.slug}`}
+        className="flex-1 flex flex-col p-4 sm:p-5"
+      >
         <div
           className="relative w-full aspect-[16/9] rounded-xl mb-4 overflow-hidden flex items-center justify-center border border-border/40"
           style={{
@@ -71,6 +74,11 @@ export function UniverseCard({
               {universe.isParentGroup && universe.childFranchises.length > 0 && (
                 <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-background/80 text-foreground border border-border/50">
                   {universe.childFranchises.length} sous-univers
+                </span>
+              )}
+              {universe.kind === "film" && (
+                <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-background/80 text-foreground border border-border/50">
+                  Film / Série
                 </span>
               )}
             </div>

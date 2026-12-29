@@ -111,6 +111,123 @@ function isAncestorInSet(
   return false;
 }
 
+function buildSeriesBuckets(params: {
+  toys: Toy[];
+  themeById: Map<string, Theme>;
+  customizations?: UniverseCustomizationsMap;
+  customProfilesById?: Map<string, ThemeProfile>;
+}): UniverseCatalogItem[] {
+  const { toys, themeById, customizations, customProfilesById } = params;
+  type SeriesBucket = {
+    slug: string;
+    name: string;
+    toyIds: Set<string>;
+    collectionCount: number;
+    wishlistCount: number;
+    exposedCount: number;
+    incompleteCount: number;
+    themeCounts: Map<string, number>;
+  };
+
+  const buckets = new Map<string, SeriesBucket>();
+  for (const toy of toys) {
+    const theme = themeById.get(toy.theme_id);
+    if (!theme) continue;
+
+    const rawSeries =
+      typeof toy.custom_fields_values?.series === "string"
+        ? toy.custom_fields_values.series.trim()
+        : "";
+    if (!rawSeries) continue;
+
+    const slug = createSlug(rawSeries);
+    if (!slug) continue;
+
+    const themeName = theme.name || "";
+    const profile = resolveThemeProfileForCheck(
+      themeName,
+      theme.profile_id,
+      customProfilesById
+    );
+    const isIncomplete =
+      getMissingImportantFields(toy, themeName, profile).length > 0;
+
+    let bucket = buckets.get(slug);
+    if (!bucket) {
+      bucket = {
+        slug,
+        name: rawSeries,
+        toyIds: new Set(),
+        collectionCount: 0,
+        wishlistCount: 0,
+        exposedCount: 0,
+        incompleteCount: 0,
+        themeCounts: new Map(),
+      };
+      buckets.set(slug, bucket);
+    }
+
+    if (!bucket.toyIds.has(toy.id)) {
+      bucket.toyIds.add(toy.id);
+      if (toy.is_soon) bucket.wishlistCount += 1;
+      else bucket.collectionCount += 1;
+      if (toy.is_exposed) bucket.exposedCount += 1;
+      if (isIncomplete) bucket.incompleteCount += 1;
+      bucket.themeCounts.set(
+        theme.id,
+        (bucket.themeCounts.get(theme.id) ?? 0) + 1
+      );
+    }
+  }
+
+  return Array.from(buckets.values())
+    .map((b) => {
+      const totalCount = b.toyIds.size;
+      const record = {
+        id: `film:${b.slug}`,
+        slug: b.slug,
+        name: b.name,
+        accent_color: null,
+        image_url: null,
+      };
+      const { accentColor, imageUrl } = resolveUniverseStyle(record, customizations);
+      const themesPresent = Array.from(b.themeCounts.entries())
+        .map(([themeId, count]) => {
+          const theme = themeById.get(themeId)!;
+          return {
+            themeId,
+            themeName: theme.name,
+            themeSlug: theme.slug || createSlug(theme.name),
+            count,
+            percentage: totalCount > 0 ? Math.round((count / totalCount) * 100) : 0,
+          };
+        })
+        .sort((a, b2) => b2.count - a.count || a.themeName.localeCompare(b2.themeName, "fr"));
+
+      return {
+        id: record.id,
+        name: b.name,
+        slug: b.slug,
+        href: `/film/${b.slug}`,
+        kind: "film" as const,
+        accentColor,
+        imageUrl,
+        isParentGroup: false,
+        includedFranchiseIds: [],
+        childFranchises: [],
+        totalCount,
+        collectionCount: b.collectionCount,
+        wishlistCount: b.wishlistCount,
+        exposedCount: b.exposedCount,
+        incompleteCount: b.incompleteCount,
+        exposedPercentage:
+          totalCount > 0 ? Math.round((b.exposedCount / totalCount) * 100) : 0,
+        themesPresent,
+      };
+    })
+    .sort((a, b) => b.totalCount - a.totalCount || a.name.localeCompare(b.name, "fr"));
+}
+
 export function buildUniverseCatalog(params: {
   toys: Toy[];
   themes: Theme[];
@@ -189,7 +306,10 @@ export function buildUniverseCatalog(params: {
           target: root,
           childId: root.id !== f.id ? f.id : undefined,
         });
-      } else if (!isAncestorInSet(fid, rawFranchiseIds, franchiseById)) {
+      } else if (
+        f.parent_franchise_id &&
+        !isAncestorInSet(fid, rawFranchiseIds, franchiseById)
+      ) {
         targetRecordsForToy.set(f.id, { target: f });
       }
     }
@@ -258,13 +378,18 @@ export function buildUniverseCatalog(params: {
         })
         .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name, "fr"));
 
+      const isParentGroup =
+        groupingMode === "license_group" && childFranchises.length > 0;
+      const slug = b.record.slug || createSlug(b.record.name);
       return {
         id: b.record.id,
         name: b.record.name,
-        slug: b.record.slug || createSlug(b.record.name),
+        slug,
+        href: `/univers/${slug}`,
+        kind: isParentGroup ? ("universe" as const) : ("franchise" as const),
         accentColor,
         imageUrl,
-        isParentGroup: groupingMode === "license_group" && childFranchises.length > 0,
+        isParentGroup,
         includedFranchiseIds: Array.from(b.includedIds),
         childFranchises,
         totalCount,
@@ -278,6 +403,16 @@ export function buildUniverseCatalog(params: {
       };
     })
     .sort((a, b) => b.totalCount - a.totalCount || a.name.localeCompare(b.name, "fr"));
+
+  const finalUniverses =
+    groupingMode === "series_group"
+      ? buildSeriesBuckets({
+          toys,
+          themeById,
+          customizations,
+          customProfilesById,
+        })
+      : universes;
 
   const themesWithoutUniverse: ThemeWithoutUniverseItem[] = themes
     .filter((theme) => {
@@ -299,16 +434,15 @@ export function buildUniverseCatalog(params: {
         a.name.localeCompare(b.name, "fr")
     );
 
-  return { universes, themesWithoutUniverse };
+  return { universes: finalUniverses, themesWithoutUniverse };
 }
 
 export function getUniverseIncludedIds(
   franchise: UniverseRecord,
   allFranchises: UniverseRecord[],
-  groupingMode: UniverseGroupingMode
+  _groupingMode?: UniverseGroupingMode
 ): string[] {
-  if (groupingMode !== "license_group") return [franchise.id];
-
+  void _groupingMode;
   const ids = new Set<string>([franchise.id]);
   const queue = [franchise.id];
   while (queue.length > 0) {

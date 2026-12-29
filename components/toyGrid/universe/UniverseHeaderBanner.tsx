@@ -28,6 +28,7 @@ interface ThemePillSummary {
 
 interface UniverseHeaderBannerProps {
   universeName: string;
+  sectionLabel?: string;
   accentColor: string;
   bannerImageUrl: string;
   stats: {
@@ -49,6 +50,7 @@ interface UniverseHeaderBannerProps {
 
 export function UniverseHeaderBanner({
   universeName,
+  sectionLabel = "Univers",
   accentColor,
   bannerImageUrl,
   stats,
@@ -84,7 +86,7 @@ export function UniverseHeaderBanner({
               Accueil
             </Link>
             <FontAwesomeIcon icon={faChevronRight} className="w-2 h-2 mx-2 opacity-50" />
-            <span className="text-muted-foreground">Univers</span>
+            <span className="text-muted-foreground">{sectionLabel}</span>
             <FontAwesomeIcon icon={faChevronRight} className="w-2 h-2 mx-2 opacity-50" />
             <span className="font-semibold text-foreground">{universeName}</span>
           </nav>

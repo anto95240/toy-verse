@@ -124,9 +124,11 @@ export default async function HomePage() {
   const initialViewMode: HomeViewMode =
     meta.home_view_mode === "universes" ? "universes" : "themes";
   const initialGroupingMode: UniverseGroupingMode =
-    meta.universe_grouping_mode === "license_group"
-      ? "license_group"
-      : "franchise_first";
+    meta.universe_grouping_mode === "franchise_first"
+      ? "franchise_first"
+      : meta.universe_grouping_mode === "series_group"
+        ? "series_group"
+        : "license_group";
   const initialPinnedShortcuts: PinnedShortcut[] = Array.isArray(
     meta.pinned_shortcuts
   )
@@ -155,6 +157,15 @@ export default async function HomePage() {
     customProfilesById,
   });
 
+  const seriesGroupCatalog = buildUniverseCatalog({
+    toys: toysList,
+    themes: sortedThemes,
+    franchises: activeUniverses,
+    groupingMode: "series_group",
+    customizations,
+    customProfilesById,
+  });
+
   return (
     <HomePageClient
       initialThemes={sortedThemes}
@@ -168,6 +179,7 @@ export default async function HomePage() {
       initialPinnedShortcuts={initialPinnedShortcuts}
       franchiseFirstCatalog={franchiseFirstCatalog}
       licenseGroupCatalog={licenseGroupCatalog}
+      seriesGroupCatalog={seriesGroupCatalog}
     />
   );
 }

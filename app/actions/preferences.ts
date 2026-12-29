@@ -88,21 +88,25 @@ export async function saveUniverseCustomization(input: {
   });
   if (metaError) return { success: false, error: metaError.message };
 
+  const isFilm = input.franchiseId.startsWith("film:");
+
   // Persister aussi sur la table franchises
-  try {
-    const admin = createSupabaseAdmin();
-    await admin
-      .from("franchises")
-      .update({
-        accent_color: input.accentColor || null,
-        image_url: input.imageUrl || null,
-      })
-      .eq("id", input.franchiseId);
-  } catch {
-    // Colonnes optionnelles non encore migrées : la préférence user_metadata suffit
+  if (!isFilm) {
+    try {
+      const admin = createSupabaseAdmin();
+      await admin
+        .from("franchises")
+        .update({
+          accent_color: input.accentColor || null,
+          image_url: input.imageUrl || null,
+        })
+        .eq("id", input.franchiseId);
+    } catch {
+      // Colonnes optionnelles non encore migrées : la préférence user_metadata suffit
+    }
   }
 
   revalidatePath("/home");
-  revalidatePath(`/univers/${input.slug}`);
+  revalidatePath(isFilm ? `/film/${input.slug}` : `/univers/${input.slug}`);
   return { success: true };
 }

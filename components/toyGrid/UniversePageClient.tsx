@@ -22,6 +22,7 @@ interface UniversePageClientProps {
   prenom: string;
   universe: {
     id: string;
+    kind?: "universe" | "film";
     name: string;
     slug: string;
     description: string | null;
@@ -63,8 +64,11 @@ export default function UniversePageClient({
   }, [registerAction, logic.handleContextualAdd]);
 
   const prefillForCreate: ToyModalInitialPrefill = useMemo(
-    () => ({ franchise: { id: universe.id, name: universe.name, slug: universe.slug } }),
-    [universe.id, universe.name, universe.slug]
+    () =>
+      universe.kind === "film"
+        ? { series: universe.name }
+        : { franchise: { id: universe.id, name: universe.name, slug: universe.slug } },
+    [universe.id, universe.name, universe.slug, universe.kind]
   );
 
   return (
@@ -76,6 +80,7 @@ export default function UniversePageClient({
         <main className="max-w-7xl mx-auto p-4 md:p-8 space-y-6 pb-24 md:pb-12">
           <UniverseHeaderBanner
             universeName={universe.name}
+            sectionLabel={universe.kind === "film" ? "Films" : "Univers"}
             accentColor={logic.accentColor}
             bannerImageUrl={logic.bannerImageUrl}
             stats={logic.stats}
@@ -185,6 +190,7 @@ export default function UniversePageClient({
       <UniverseModals
         userId={userId}
         universeName={universe.name}
+        isFilm={universe.kind === "film"}
         themes={logic.themes}
         themeMap={logic.themeMap}
         isPickThemeOpen={logic.isPickThemeOpen}

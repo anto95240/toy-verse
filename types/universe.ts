@@ -1,6 +1,6 @@
 export type HomeViewMode = "themes" | "universes";
 
-export type UniverseGroupingMode = "franchise_first" | "license_group";
+export type UniverseGroupingMode = "franchise_first" | "license_group" | "series_group";
 
 export interface UniverseRecord {
   id: string;
@@ -26,6 +26,8 @@ export interface UniverseCatalogItem {
   id: string;
   name: string;
   slug: string;
+  href?: string;
+  kind?: "franchise" | "universe" | "film";
   accentColor: string;
   imageUrl: string | null;
   isParentGroup: boolean;

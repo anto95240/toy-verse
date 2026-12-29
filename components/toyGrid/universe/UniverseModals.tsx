@@ -13,6 +13,7 @@ import type { ToyModalInitialPrefill } from "@/types/toyPrefill";
 interface UniverseModalsProps {
   userId: string;
   universeName: string;
+  isFilm?: boolean;
   themes: Theme[];
   themeMap: Map<string, Theme>;
   isPickThemeOpen: boolean;
@@ -42,6 +43,7 @@ interface UniverseModalsProps {
 export function UniverseModals({
   userId,
   universeName,
+  isFilm = false,
   themes,
   themeMap,
   isPickThemeOpen,
@@ -78,8 +80,9 @@ export function UniverseModals({
       >
         <div className="space-y-3">
           <p className="text-sm text-muted-foreground">
-            Choisissez le type de jouet (thème) à créer avec la franchise{" "}
-            <strong className="text-foreground">{universeName}</strong> pré-remplie :
+            Choisissez le type de jouet (thème) à créer avec{" "}
+            {isFilm ? "le film / série" : "la franchise"}{" "}
+            <strong className="text-foreground">{universeName}</strong> pré-rempli{isFilm ? "" : "e"} :
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             {themes.map((t) => (

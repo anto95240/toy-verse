@@ -23,6 +23,7 @@ interface UseUniversePageLogicProps {
   userId: string;
   universe: {
     id: string;
+    kind?: "universe" | "film";
     name: string;
     slug: string;
     accentColor: string;
@@ -70,11 +71,22 @@ export function useUniversePageLogic({
   const [isPickThemeOpen, setIsPickThemeOpen] = useState(false);
   const [createTargetTheme, setCreateTargetTheme] = useState<Theme | null>(null);
 
+  const isFilm = universe.kind === "film";
   const includedSet = useMemo(() => new Set(universe.includedIds), [universe.includedIds]);
-  const universeToys = useMemo(
-    () => allToys.filter((toy) => (toy.franchise_ids ?? []).some((fid) => includedSet.has(fid))),
-    [allToys, includedSet]
-  );
+  const universeToys = useMemo(() => {
+    if (isFilm) {
+      return allToys.filter((toy) => {
+        const s =
+          typeof toy.custom_fields_values?.series === "string"
+            ? toy.custom_fields_values.series.trim()
+            : "";
+        return s ? createSlug(s) === universe.slug : false;
+      });
+    }
+    return allToys.filter((toy) =>
+      (toy.franchise_ids ?? []).some((fid) => includedSet.has(fid))
+    );
+  }, [allToys, includedSet, isFilm, universe.slug]);
 
   const missingFieldsByToyId = useMemo(() => {
     const map: Record<string, string[]> = {};
@@ -107,8 +119,8 @@ export function useUniversePageLogic({
     () =>
       selectedThemeSlug
         ? themePills.find((p) => p.slug === selectedThemeSlug)?.theme ??
-          themes.find((t) => (t.slug || createSlug(t.name)) === selectedThemeSlug) ??
-          null
+        themes.find((t) => (t.slug || createSlug(t.name)) === selectedThemeSlug) ??
+        null
         : null,
     [selectedThemeSlug, themePills, themes]
   );
@@ -218,47 +230,47 @@ export function useUniversePageLogic({
   const activeThemeSlug = activeThemePill
     ? activeThemePill.slug || createSlug(activeThemePill.name)
     : "";
+  const basePrefix = isFilm ? "film" : "universe";
+  const baseRoute = isFilm ? `/film/${universe.slug}` : `/univers/${universe.slug}`;
   const currentShortcutId = activeThemePill
-    ? `universe_theme:${universe.slug}:${activeThemeSlug}`
-    : `universe:${universe.slug}`;
+    ? `${basePrefix}_theme:${universe.slug}:${activeThemeSlug}`
+    : `${basePrefix}:${universe.slug}`;
   const isCurrentPinned = pinnedShortcuts.some((s) => s.id === currentShortcutId);
 
   const handleTogglePinCurrent = () => {
-    setPinnedShortcuts((prev) => {
-      const exists = prev.some((s) => s.id === currentShortcutId);
-      const next = exists
-        ? prev.filter((s) => s.id !== currentShortcutId)
-        : [
-            activeThemePill
-              ? {
-                  id: currentShortcutId,
-                  label: `${activeThemePill.name} ${universe.name}`,
-                  subtitle: `Univers ${universe.name}`,
-                  href: `/univers/${universe.slug}?theme=${activeThemeSlug}`,
-                  kind: "universe_theme" as const,
-                  accentColor,
-                  universeSlug: universe.slug,
-                  themeSlug: activeThemeSlug,
-                }
-              : {
-                  id: currentShortcutId,
-                  label: universe.name,
-                  subtitle: `Univers · ${stats.total} jouets`,
-                  href: `/univers/${universe.slug}`,
-                  kind: "universe" as const,
-                  accentColor,
-                  universeSlug: universe.slug,
-                },
-            ...prev,
-          ].slice(0, 12);
+    const exists = pinnedShortcuts.some((s) => s.id === currentShortcutId);
+    const next = exists
+      ? pinnedShortcuts.filter((s) => s.id !== currentShortcutId)
+      : [
+        activeThemePill
+          ? {
+            id: currentShortcutId,
+            label: `${activeThemePill.name} ${universe.name}`,
+            subtitle: `${isFilm ? "Film" : "Univers"} ${universe.name}`,
+            href: `${baseRoute}?theme=${activeThemeSlug}`,
+            kind: "universe_theme" as const,
+            accentColor,
+            universeSlug: universe.slug,
+            themeSlug: activeThemeSlug,
+          }
+          : {
+            id: currentShortcutId,
+            label: universe.name,
+            subtitle: `${isFilm ? "Film / Série" : "Univers"} · ${stats.total} jouets`,
+            href: baseRoute,
+            kind: "universe" as const,
+            accentColor,
+            universeSlug: universe.slug,
+          },
+        ...pinnedShortcuts,
+      ].slice(0, 12);
 
-      startTransition(async () => {
-        const res = await savePinnedShortcuts(next);
-        if (res.success) {
-          showToast(exists ? "Raccourci retiré de l'accueil" : "Épinglé sur l'accueil", "success");
-        }
-      });
-      return next;
+    setPinnedShortcuts(next);
+    startTransition(async () => {
+      const res = await savePinnedShortcuts(next);
+      if (res.success) {
+        showToast(exists ? "Raccourci retiré de l'accueil" : "Épinglé sur l'accueil", "success");
+      }
     });
   };
 

@@ -7,6 +7,7 @@ export interface ToyModalInitialPrefill {
   studio?: SmartSelectItem | null;
   franchise?: SmartSelectItem | null;
   franchises?: SmartSelectItem[];
+  series?: string | null;
   characters?: SmartSelectItem[];
   location?: SmartSelectItem | null;
   numero?: string | null;
