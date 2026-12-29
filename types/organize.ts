@@ -44,3 +44,28 @@ export type SplitToyCandidate = {
   nom: string;
   themeName: string;
 };
+
+export type OrganizeToyItem = {
+  id: string;
+  nom: string;
+  themeId: string;
+  themeName: string;
+  franchiseIds: string[];
+  franchiseNames: string[];
+  series: string;
+  characterIds: string[];
+  characterNames: string[];
+  studioIds: string[];
+  studioNames: string[];
+  locationIds: string[];
+  locationNames: string[];
+};
+
+export type OrganizeSimpleRefItem = {
+  id: string;
+  name: string;
+  slug: string;
+  aliases: string[];
+  toyCount: number;
+  entityType: "character" | "studio" | "location";
+};

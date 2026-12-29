@@ -292,29 +292,38 @@ export default function HomePageClient({
                     </div>
 
                     {viewMode === "universes" && (
-                      <div
-                        className="inline-flex items-center gap-1 p-1 bg-secondary/50 border border-border/50 rounded-xl"
-                        role="group"
-                        aria-label="Regroupement des univers"
-                      >
-                        {GROUPING_OPTIONS.map((opt) => (
-                          <button
-                            key={opt.mode}
-                            type="button"
-                            onClick={() => handleGroupingModeChange(opt.mode)}
-                            title={opt.description}
-                            className={`group relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${groupingMode === opt.mode
-                              ? "bg-background text-foreground shadow-sm"
-                              : "text-muted-foreground hover:text-foreground"
-                              }`}
-                          >
-                            {opt.label}
-                            <span className="hidden md:block pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-30 w-64 p-2.5 rounded-xl bg-popover text-popover-foreground border border-border shadow-xl text-[11px] leading-snug font-normal text-left">
-                              {opt.description}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
+                      <>
+                        <div
+                          className="inline-flex items-center gap-1 p-1 bg-secondary/50 border border-border/50 rounded-xl"
+                          role="group"
+                          aria-label="Regroupement des univers"
+                        >
+                          {GROUPING_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.mode}
+                              type="button"
+                              onClick={() => handleGroupingModeChange(opt.mode)}
+                              title={opt.description}
+                              className={`group relative px-3 py-1.5 rounded-lg text-xs font-semibold transition-all ${groupingMode === opt.mode
+                                ? "bg-background text-foreground shadow-sm"
+                                : "text-muted-foreground hover:text-foreground"
+                                }`}
+                            >
+                              {opt.label}
+                              <span className="hidden md:block pointer-events-none opacity-0 group-hover:opacity-100 group-focus-visible:opacity-100 transition-opacity duration-150 absolute left-1/2 -translate-x-1/2 bottom-full mb-2 z-30 w-64 p-2.5 rounded-xl bg-popover text-popover-foreground border border-border shadow-xl text-[11px] leading-snug font-normal text-left">
+                                {opt.description}
+                              </span>
+                            </button>
+                          ))}
+                        </div>
+                        <Link
+                          href="/organiser"
+                          title="Gérer et regrouper vos Univers, Franchises et Films"
+                          className="px-3 py-1.5 rounded-xl bg-secondary/70 hover:bg-secondary border border-border/60 text-xs font-semibold text-foreground hover:text-primary transition-colors"
+                        >
+                          Gérer
+                        </Link>
+                      </>
                     )}
                   </div>
 
@@ -412,10 +421,10 @@ export default function HomePageClient({
                           (groupingMode === "series_group" ||
                             groupingMode === "franchise_first") && (
                             <Link
-                              href="/admin/referential/organize"
+                              href="/organiser"
                               className="px-4 py-2 rounded-xl bg-secondary text-foreground border border-border text-sm font-semibold hover:border-primary"
                             >
-                              Ouvrir Organiser
+                              Gérer Univers / Franchises / Films
                             </Link>
                           )}
                         <button

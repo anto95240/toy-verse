@@ -7,6 +7,7 @@ import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faArrowRight,
   faChartColumn,
+  faFolderTree,
   faGear,
   faPuzzlePiece,
   faUser,
@@ -82,9 +83,9 @@ export default function ProfilePageClient({
 
   const memberSince = user.created_at
     ? new Date(user.created_at).toLocaleDateString("fr-FR", {
-        month: "long",
-        year: "numeric",
-      })
+      month: "long",
+      year: "numeric",
+    })
     : null;
 
   const switchTab = (tab: ProfileTab) => {
@@ -161,11 +162,10 @@ export default function ProfilePageClient({
               role="tab"
               aria-selected={activeTab === t.id}
               onClick={() => switchTab(t.id)}
-              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${
-                activeTab === t.id
-                  ? "bg-primary text-primary-foreground shadow-sm"
-                  : "text-muted-foreground hover:text-foreground"
-              }`}
+              className={`flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold transition-all ${activeTab === t.id
+                ? "bg-primary text-primary-foreground shadow-sm"
+                : "text-muted-foreground hover:text-foreground"
+                }`}
             >
               <FontAwesomeIcon icon={t.icon} className="text-xs" />
               {t.label}
@@ -253,6 +253,29 @@ export default function ProfilePageClient({
                   className="text-sm text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all shrink-0"
                 />
               </Link>
+
+              <Link
+                href="/organiser"
+                className="group md:col-span-2 p-5 rounded-2xl bg-card border border-border hover:border-primary/60 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-4"
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="w-12 h-12 rounded-2xl bg-primary/10 text-primary flex items-center justify-center shrink-0">
+                    <FontAwesomeIcon icon={faFolderTree} className="text-xl" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-base text-foreground group-hover:text-primary transition-colors">
+                      Organiser ma collection
+                    </h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Univers, Franchises, Films, Personnages, Studios &amp; édition des jouets par lot
+                    </p>
+                  </div>
+                </div>
+                <FontAwesomeIcon
+                  icon={faArrowRight}
+                  className="text-sm text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all shrink-0"
+                />
+              </Link>
             </section>
           </div>
         )}
@@ -271,7 +294,55 @@ export default function ProfilePageClient({
         )}
 
         {activeTab === "settings" && (
-          <section className="animate-in fade-in duration-300">
+          <section className="space-y-6 animate-in fade-in duration-300">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <Link
+                href="/organiser"
+                className="group p-5 rounded-2xl bg-card border border-primary/30 hover:border-primary shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-4"
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="w-12 h-12 rounded-2xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+                    <FontAwesomeIcon icon={faFolderTree} className="text-xl" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-base text-foreground group-hover:text-primary transition-colors">
+                      Organiser Univers, Franchises &amp; Films
+                    </h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Gérer les entités, regrouper les doublons et modifier les jouets par lot
+                    </p>
+                  </div>
+                </div>
+                <FontAwesomeIcon
+                  icon={faArrowRight}
+                  className="text-sm text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all shrink-0"
+                />
+              </Link>
+
+              <Link
+                href="/profile/type-toy"
+                className="group p-5 rounded-2xl bg-card border border-border hover:border-primary/60 shadow-sm hover:shadow-md transition-all flex items-center justify-between gap-4"
+              >
+                <div className="flex items-center gap-4 min-w-0">
+                  <div className="w-12 h-12 rounded-2xl bg-secondary text-primary flex items-center justify-center shrink-0">
+                    <FontAwesomeIcon icon={faPuzzlePiece} className="text-xl" />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="font-bold text-base text-foreground group-hover:text-primary transition-colors">
+                      Types de jouets &amp; champs
+                    </h3>
+                    <p className="text-xs text-muted-foreground mt-0.5">
+                      Personnaliser les champs affichés sur chaque thème
+                    </p>
+                  </div>
+                </div>
+                <FontAwesomeIcon
+                  icon={faArrowRight}
+                  className="text-sm text-muted-foreground group-hover:text-primary group-hover:translate-x-1 transition-all shrink-0"
+                />
+              </Link>
+            </div>
+
             <ProfileSettings user={user} onStatsSaved={() => switchTab("overview")} />
           </section>
         )}

@@ -236,6 +236,7 @@ export async function updateReferentialEntity(
   }
 
   revalidatePath("/admin/referential", "layout");
+  revalidatePath("/organiser");
   revalidatePath("/home");
   return { success: true, data: undefined };
 }
@@ -360,6 +361,7 @@ export async function mergeReferentialEntities(
   });
 
   revalidatePath("/admin/referential", "layout");
+  revalidatePath("/organiser");
   revalidatePath("/home");
   revalidatePath("/univers", "layout");
   return { success: true, data: undefined };
@@ -463,6 +465,7 @@ export async function unmergeReferentialEntities(
   });
 
   revalidatePath("/admin/referential", "layout");
+  revalidatePath("/organiser");
   revalidatePath("/home");
   revalidatePath("/univers", "layout");
 
@@ -594,6 +597,7 @@ export async function splitFranchiseToys(
   }
 
   revalidatePath("/admin/referential", "layout");
+  revalidatePath("/organiser");
   revalidatePath("/home");
   revalidatePath("/univers", "layout");
 
@@ -842,7 +846,25 @@ export async function updateSeriesInToys(
     };
   }
 
+  const customSeries = Array.isArray(user.user_metadata?.custom_series_names)
+    ? (user.user_metadata.custom_series_names as string[])
+    : [];
+  const filteredSeries = customSeries.filter(
+    (name) => createSlug(name) !== input.sourceSlug
+  );
+  if (!input.clearSeries && nextName) {
+    if (!filteredSeries.some((s) => createSlug(s) === createSlug(nextName))) {
+      filteredSeries.push(nextName);
+    }
+  }
+  if (filteredSeries.length !== customSeries.length || (!input.clearSeries && nextName && customSeries.some((s) => createSlug(s) === input.sourceSlug))) {
+    await supabase.auth.updateUser({
+      data: { custom_series_names: filteredSeries },
+    });
+  }
+
   revalidatePath("/admin/referential", "layout");
+  revalidatePath("/organiser");
   revalidatePath("/home");
   revalidatePath("/univers", "layout");
   revalidatePath("/film", "layout");
@@ -851,6 +873,64 @@ export async function updateSeriesInToys(
     success: true,
     data: { updatedCount: matching.length, franchiseId: resolvedFranchiseId },
   };
+}
+
+export async function createCustomSeries(
+  name: string
+): Promise<ActionResult<{ name: string; slug: string }>> {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+  if (userError || !user) return { success: false, error: "Non authentifié" };
+
+  const cleanName = name.trim();
+  const slug = createSlug(cleanName);
+  if (!cleanName || !slug) {
+    return { success: false, error: "Nom de film / série invalide" };
+  }
+
+  const prev = Array.isArray(user.user_metadata?.custom_series_names)
+    ? (user.user_metadata.custom_series_names as string[])
+    : [];
+  if (!prev.some((s) => createSlug(s) === slug)) {
+    const { error } = await supabase.auth.updateUser({
+      data: { custom_series_names: [...prev, cleanName] },
+    });
+    if (error) return { success: false, error: error.message };
+  }
+
+  revalidatePath("/organiser");
+  revalidatePath("/admin/referential", "layout");
+  revalidatePath("/home");
+  return { success: true, data: { name: cleanName, slug } };
+}
+
+export async function removeCustomSeries(
+  slug: string
+): Promise<ActionResult> {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+  if (userError || !user) return { success: false, error: "Non authentifié" };
+
+  const prev = Array.isArray(user.user_metadata?.custom_series_names)
+    ? (user.user_metadata.custom_series_names as string[])
+    : [];
+  const next = prev.filter((s) => createSlug(s) !== slug);
+  if (next.length !== prev.length) {
+    const { error } = await supabase.auth.updateUser({
+      data: { custom_series_names: next },
+    });
+    if (error) return { success: false, error: error.message };
+  }
+
+  revalidatePath("/organiser");
+  revalidatePath("/admin/referential", "layout");
+  return { success: true, data: undefined };
 }
 
 // =============================================================================
@@ -1026,6 +1106,7 @@ export async function restoreToCategoryInToys(
   }
 
   revalidatePath("/admin/referential", "layout");
+  revalidatePath("/organiser");
   revalidatePath("/home");
   revalidatePath("/univers", "layout");
   revalidatePath("/film", "layout");
@@ -1119,6 +1200,159 @@ export async function convertFranchiseToSeries(
     .eq("id", input.sourceFranchiseId);
 
   revalidatePath("/admin/referential", "layout");
+  revalidatePath("/organiser");
+  revalidatePath("/home");
+  revalidatePath("/univers", "layout");
+  revalidatePath("/film", "layout");
+
+  return { success: true, data: { updatedCount: toys.length } };
+}
+
+// =============================================================================
+// Édition en masse des jouets dans /organiser (franchise unique, film, personnages)
+// =============================================================================
+
+export type BatchUpdateToysInput = {
+  toyIds: string[];
+  franchiseMode?: "keep" | "replace" | "add" | "clear";
+  franchiseIds?: string[];
+  seriesMode?: "keep" | "set" | "clear";
+  seriesName?: string | null;
+  characterMode?: "keep" | "add" | "replace" | "clear";
+  characterIds?: string[];
+  studioMode?: "keep" | "set" | "clear";
+  studioIds?: string[];
+  locationMode?: "keep" | "set" | "clear";
+  locationIds?: string[];
+};
+
+export async function batchUpdateToysInOrganize(
+  input: BatchUpdateToysInput
+): Promise<ActionResult<{ updatedCount: number }>> {
+  const supabase = await createSupabaseServerClient();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+  if (userError || !user) return { success: false, error: "Non authentifié" };
+
+  if (!input.toyIds || input.toyIds.length === 0) {
+    return { success: false, error: "Aucun jouet sélectionné" };
+  }
+
+  const [
+    resolvedFranchises,
+    resolvedCharacters,
+    resolvedStudios,
+    resolvedLocations,
+  ] = await Promise.all([
+    input.franchiseMode === "replace" || input.franchiseMode === "add"
+      ? materializeIds("franchise", input.franchiseIds)
+      : Promise.resolve([]),
+    input.characterMode === "add" || input.characterMode === "replace"
+      ? materializeIds("character", input.characterIds)
+      : Promise.resolve([]),
+    input.studioMode === "set"
+      ? materializeIds("studio", input.studioIds)
+      : Promise.resolve([]),
+    input.locationMode === "set"
+      ? materializeIds("location", input.locationIds)
+      : Promise.resolve([]),
+  ]);
+
+  const userDb = supabase as unknown as AnySupabase;
+  const { data: matchingToys, error: fetchError } = await userDb
+    .from("toys")
+    .select(
+      "id, franchise_ids, character_ids, studio_ids, location_ids, custom_fields_values"
+    )
+    .eq("user_id", user.id)
+    .in("id", input.toyIds);
+
+  if (fetchError) return { success: false, error: fetchError.message };
+
+  const toys = (matchingToys ?? []) as {
+    id: string;
+    franchise_ids: string[] | null;
+    character_ids: string[] | null;
+    studio_ids: string[] | null;
+    location_ids: string[] | null;
+    custom_fields_values: Record<string, unknown> | null;
+  }[];
+
+  const cleanSeries = input.seriesName?.trim() || "";
+
+  try {
+    await Promise.all(
+      toys.map(async (toy) => {
+        let nextFranchises = toy.franchise_ids ?? [];
+        if (input.franchiseMode === "replace") {
+          nextFranchises = Array.from(new Set(resolvedFranchises));
+        } else if (input.franchiseMode === "add") {
+          nextFranchises = Array.from(
+            new Set([...nextFranchises, ...resolvedFranchises])
+          );
+        } else if (input.franchiseMode === "clear") {
+          nextFranchises = [];
+        }
+
+        let nextCharacters = toy.character_ids ?? [];
+        if (input.characterMode === "replace") {
+          nextCharacters = Array.from(new Set(resolvedCharacters));
+        } else if (input.characterMode === "add") {
+          nextCharacters = Array.from(
+            new Set([...nextCharacters, ...resolvedCharacters])
+          );
+        } else if (input.characterMode === "clear") {
+          nextCharacters = [];
+        }
+
+        let nextStudios = toy.studio_ids ?? [];
+        if (input.studioMode === "set") {
+          nextStudios = Array.from(new Set(resolvedStudios));
+        } else if (input.studioMode === "clear") {
+          nextStudios = [];
+        }
+
+        let nextLocations = toy.location_ids ?? [];
+        if (input.locationMode === "set") {
+          nextLocations = Array.from(new Set(resolvedLocations));
+        } else if (input.locationMode === "clear") {
+          nextLocations = [];
+        }
+
+        const nextCustom = { ...(toy.custom_fields_values ?? {}) };
+        if (input.seriesMode === "set" && cleanSeries) {
+          nextCustom.series = cleanSeries;
+        } else if (input.seriesMode === "clear") {
+          delete nextCustom.series;
+        }
+
+        const { error: updateErr } = await userDb
+          .from("toys")
+          .update({
+            franchise_ids: nextFranchises,
+            character_ids: nextCharacters,
+            studio_ids: nextStudios,
+            location_ids: nextLocations,
+            custom_fields_values: nextCustom,
+          })
+          .eq("id", toy.id)
+          .eq("user_id", user.id);
+
+        if (updateErr) throw new Error(updateErr.message);
+      })
+    );
+  } catch (err) {
+    return {
+      success: false,
+      error:
+        err instanceof Error ? err.message : "Erreur lors de la mise à jour",
+    };
+  }
+
+  revalidatePath("/admin/referential", "layout");
+  revalidatePath("/organiser");
   revalidatePath("/home");
   revalidatePath("/univers", "layout");
   revalidatePath("/film", "layout");
