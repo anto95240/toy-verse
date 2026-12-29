@@ -56,6 +56,7 @@ export function useUniversePageLogic({
   const [tab, setTab] = useState<"collection" | "wishlist" | "new">(initialTab);
   const [selectedThemeSlug, setSelectedThemeSlug] = useState(initialThemeSlug);
   const [selectedChildId, setSelectedChildId] = useState("all");
+  const [selectedCharacterId, setSelectedCharacterId] = useState("all");
   const [recentDays, setRecentDays] = useState<RecentDays>(initialRecentDays);
   const [newScope, setNewScope] = useState<NewTabScope>(initialNewScope);
   const [searchQuery, setSearchQuery] = useState("");
@@ -140,6 +141,21 @@ export function useUniversePageLogic({
     };
   }, [universeToys, missingFieldsByToyId]);
 
+  const characterOptions = useMemo(() => {
+    const counts = new Map<string, { id: string; name: string; count: number }>();
+    for (const toy of universeToys) {
+      for (const ch of toy.v2_data?.character_ids ?? []) {
+        if (!ch?.id || !ch?.name) continue;
+        const existing = counts.get(ch.id);
+        if (existing) existing.count += 1;
+        else counts.set(ch.id, { id: ch.id, name: ch.name, count: 1 });
+      }
+    }
+    return Array.from(counts.values()).sort(
+      (a, b) => b.count - a.count || a.name.localeCompare(b.name, "fr")
+    );
+  }, [universeToys]);
+
   const scopedToys = useMemo(
     () =>
       universeToys.filter((toy) => {
@@ -150,9 +166,15 @@ export function useUniversePageLogic({
         if (selectedChildId !== "all" && !(toy.franchise_ids ?? []).includes(selectedChildId)) {
           return false;
         }
+        if (
+          selectedCharacterId !== "all" &&
+          !(toy.character_ids ?? []).includes(selectedCharacterId)
+        ) {
+          return false;
+        }
         return true;
       }),
-    [universeToys, selectedThemeSlug, selectedChildId, themeMap]
+    [universeToys, selectedThemeSlug, selectedChildId, selectedCharacterId, themeMap]
   );
 
   const tabCounts = useMemo(() => {
@@ -192,7 +214,17 @@ export function useUniversePageLogic({
 
   useEffect(() => {
     resetPage();
-  }, [tab, selectedThemeSlug, selectedChildId, newScope, recentDays, exposedOnly, searchQuery, resetPage]);
+  }, [
+    tab,
+    selectedThemeSlug,
+    selectedChildId,
+    selectedCharacterId,
+    newScope,
+    recentDays,
+    exposedOnly,
+    searchQuery,
+    resetPage,
+  ]);
 
   useEffect(() => {
     const params = new URLSearchParams();
@@ -308,6 +340,9 @@ export function useUniversePageLogic({
     setSelectedThemeSlug,
     selectedChildId,
     setSelectedChildId,
+    selectedCharacterId,
+    setSelectedCharacterId,
+    characterOptions,
     recentDays,
     setRecentDays,
     newScope,

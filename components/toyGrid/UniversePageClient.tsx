@@ -117,6 +117,9 @@ export default function UniversePageClient({
             childUniverses={universe.childUniverses}
             selectedChildId={logic.selectedChildId}
             onSelectChildId={logic.setSelectedChildId}
+            characterOptions={logic.characterOptions}
+            selectedCharacterId={logic.selectedCharacterId}
+            onSelectCharacterId={logic.setSelectedCharacterId}
             searchQuery={logic.searchQuery}
             onSearchQueryChange={logic.setSearchQuery}
             exposedOnly={logic.exposedOnly}
@@ -146,12 +149,14 @@ export default function UniversePageClient({
             isFiltered={
               !!logic.selectedThemeSlug ||
               logic.selectedChildId !== "all" ||
+              logic.selectedCharacterId !== "all" ||
               logic.exposedOnly !== null ||
               !!logic.searchQuery.trim()
             }
             onResetFilters={() => {
               logic.setSelectedThemeSlug("");
               logic.setSelectedChildId("all");
+              logic.setSelectedCharacterId("all");
               logic.setExposedOnly(null);
               logic.setSearchQuery("");
             }}

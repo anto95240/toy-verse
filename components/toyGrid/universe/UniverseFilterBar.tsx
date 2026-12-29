@@ -26,6 +26,9 @@ interface UniverseFilterBarProps {
   childUniverses: Array<{ id: string; name: string; slug: string }>;
   selectedChildId: string;
   onSelectChildId: (id: string) => void;
+  characterOptions: Array<{ id: string; name: string; count: number }>;
+  selectedCharacterId: string;
+  onSelectCharacterId: (id: string) => void;
   searchQuery: string;
   onSearchQueryChange: (q: string) => void;
   exposedOnly: boolean | null;
@@ -58,6 +61,9 @@ export function UniverseFilterBar({
   childUniverses,
   selectedChildId,
   onSelectChildId,
+  characterOptions,
+  selectedCharacterId,
+  onSelectCharacterId,
   searchQuery,
   onSearchQueryChange,
   exposedOnly,
@@ -265,6 +271,23 @@ export function UniverseFilterBar({
               </button>
             )}
           </div>
+
+          {characterOptions.length > 0 && (
+            <select
+              value={selectedCharacterId}
+              onChange={(e) => onSelectCharacterId(e.target.value)}
+              suppressHydrationWarning
+              aria-label="Filtrer par personnage"
+              className="px-3 py-2 text-xs sm:text-sm bg-secondary border border-border/50 rounded-xl text-foreground focus:ring-2 focus:ring-primary/20 outline-none"
+            >
+              <option value="all">Tous les personnages ({characterOptions.length})</option>
+              {characterOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name} ({c.count})
+                </option>
+              ))}
+            </select>
+          )}
 
           <div className="flex p-1 bg-secondary/50 rounded-xl border border-border/50">
             {(
