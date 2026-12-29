@@ -211,7 +211,7 @@ export function InAppOrganizeClient({
                 { id: "universes", label: `Univers (${universeItems.length})` },
                 { id: "franchises", label: `Franchises (${franchiseItems.length})` },
                 { id: "films", label: `Films (${seriesList.length})` },
-                { id: "toys", label: `Jouets par lot (${toys.length})` },
+                { id: "toys", label: `Jouets (${toys.length})` },
                 {
                   id: "referentials",
                   label: `Personnages, Studios & Lieux (${

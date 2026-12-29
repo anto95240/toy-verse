@@ -11,6 +11,7 @@ import type {
   OrganizeSimpleRefItem,
   OrganizeToyItem,
 } from "@/types/organize";
+import { InAppToyInlineRow } from "./InAppToyInlineRow";
 
 export type BatchPresetFilterKey =
   | "no_franchise"
@@ -29,6 +30,8 @@ interface InAppToysBatchTabProps {
   presetFilter?: { key: BatchPresetFilterKey; nonce: number } | null;
   onNotify: (type: "success" | "error", message: string) => void;
 }
+
+const PAGE_SIZE = 40;
 
 export function InAppToysBatchTab({
   toys,
@@ -50,11 +53,12 @@ export function InAppToysBatchTab({
   const [franchiseFilter, setFranchiseFilter] = useState("all");
   const [seriesFilter, setSeriesFilter] = useState("all");
   const [characterFilter, setCharacterFilter] = useState("all");
+  const [page, setPage] = useState(1);
 
-  // Sélection
+  // Sélection pour édition par lot
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
 
-  // Actions par lot
+  // Champs d'action par lot
   const [franchiseMode, setFranchiseMode] = useState<
     "keep" | "replace" | "add" | "clear"
   >("keep");
@@ -96,13 +100,19 @@ export function InAppToysBatchTab({
     setSeriesFilter(presetFilter.key === "no_series" ? "none" : "all");
     setCharacterFilter(presetFilter.key === "no_character" ? "none" : "all");
     setSelectedIds(new Set());
+    setPage(1);
   }, [presetFilter]);
 
-  void studios;
-  void locations;
+  useEffect(() => {
+    setPage(1);
+  }, [search, themeFilter, franchiseFilter, seriesFilter, characterFilter]);
 
   const sortedFranchises = useMemo(
-    () => [...franchises].sort((a, b) => a.name.localeCompare(b.name, "fr")),
+    () =>
+      [...franchises].sort((a, b) => {
+        if (!!a.parentId !== !!b.parentId) return a.parentId ? 1 : -1;
+        return a.name.localeCompare(b.name, "fr");
+      }),
     [franchises]
   );
 
@@ -156,13 +166,20 @@ export function InAppToysBatchTab({
     });
   }, [toys, search, themeFilter, franchiseFilter, seriesFilter, characterFilter]);
 
+  const totalPages = Math.max(1, Math.ceil(visibleToys.length / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const paginatedToys = useMemo(() => {
+    const start = (safePage - 1) * PAGE_SIZE;
+    return visibleToys.slice(start, start + PAGE_SIZE);
+  }, [visibleToys, safePage]);
+
   const selectedVisible = useMemo(
     () => visibleToys.filter((t) => selectedIds.has(t.id)),
     [visibleToys, selectedIds]
   );
 
-  const allVisibleSelected =
-    visibleToys.length > 0 && visibleToys.every((t) => selectedIds.has(t.id));
+  const allPageSelected =
+    paginatedToys.length > 0 && paginatedToys.every((t) => selectedIds.has(t.id));
 
   function toggleOne(id: string) {
     setSelectedIds((prev) => {
@@ -173,13 +190,17 @@ export function InAppToysBatchTab({
     });
   }
 
-  function toggleAllVisible() {
+  function toggleSelectPage() {
     setSelectedIds((prev) => {
       const next = new Set(prev);
-      if (allVisibleSelected) visibleToys.forEach((t) => next.delete(t.id));
-      else visibleToys.forEach((t) => next.add(t.id));
+      if (allPageSelected) paginatedToys.forEach((t) => next.delete(t.id));
+      else paginatedToys.forEach((t) => next.add(t.id));
       return next;
     });
+  }
+
+  function selectAllFiltered() {
+    setSelectedIds(new Set(visibleToys.map((t) => t.id)));
   }
 
   const hasAnyAction =
@@ -237,13 +258,32 @@ export function InAppToysBatchTab({
   return (
     <div className="space-y-4">
       {/* Filtres */}
-      <div className="rounded-2xl border border-border/60 bg-card/80 p-4 space-y-3">
-        <p className="text-xs text-muted-foreground">
-          Cochez plusieurs jouets pour définir une{" "}
-          <strong className="text-foreground">franchise/univers unique</strong>, modifier leur{" "}
-          <strong className="text-foreground">film</strong> ou ajouter des{" "}
-          <strong className="text-foreground">personnages par lot</strong>.
-        </p>
+      <div className="rounded-2xl border border-border/60 bg-card/85 p-4 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <p className="text-xs text-muted-foreground">
+            Modifiez <strong className="text-foreground">directement ligne par ligne</strong> ci-dessous (enregistrement instantané), ou{" "}
+            <strong className="text-foreground">cochez plusieurs jouets</strong> pour appliquer une modification groupée.
+          </p>
+          {(search ||
+            themeFilter !== "all" ||
+            franchiseFilter !== "all" ||
+            seriesFilter !== "all" ||
+            characterFilter !== "all") && (
+            <button
+              type="button"
+              onClick={() => {
+                setSearch("");
+                setThemeFilter("all");
+                setFranchiseFilter("all");
+                setSeriesFilter("all");
+                setCharacterFilter("all");
+              }}
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              Réinitialiser les filtres
+            </button>
+          )}
+        </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5">
           <input
@@ -312,7 +352,7 @@ export function InAppToysBatchTab({
             <option value="none">Sans personnage</option>
             {characters.map((c) => (
               <option key={c.id} value={c.id}>
-                {c.name}
+                {c.name} ({c.toyCount})
               </option>
             ))}
           </select>
@@ -320,309 +360,302 @@ export function InAppToysBatchTab({
 
         <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
           <span className="text-xs text-muted-foreground">
-            {visibleToys.length} jouet{visibleToys.length > 1 ? "s" : ""} affiché
+            {visibleToys.length} jouet{visibleToys.length > 1 ? "s" : ""} trouvé
             {visibleToys.length > 1 ? "s" : ""}
             {selectedVisible.length > 0 && (
               <>
-                {" "}· <strong className="text-primary">{selectedVisible.length} coché(s)</strong>
+                {" "}· <strong className="text-primary">{selectedVisible.length} sélectionné(s)</strong>
               </>
             )}
           </span>
           {visibleToys.length > 0 && (
-            <button
-              type="button"
-              onClick={toggleAllVisible}
-              className="px-3 py-1.5 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-xs font-semibold text-foreground"
-            >
-              {allVisibleSelected
-                ? "Tout désélectionner"
-                : `Tout sélectionner (${visibleToys.length})`}
-            </button>
-          )}
-        </div>
-      </div>
-
-      {/* Panneau d'édition par lot */}
-      <div className="rounded-2xl border border-primary/30 bg-card p-4 space-y-4 shadow-sm">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-bold text-foreground">
-            Modification par lot ({selectedVisible.length} jouet
-            {selectedVisible.length > 1 ? "s" : ""} sélectionné
-            {selectedVisible.length > 1 ? "s" : ""})
-          </h2>
-          <button
-            type="button"
-            disabled={isPending || selectedVisible.length === 0 || !hasAnyAction}
-            onClick={handleApplyBatch}
-            className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-sm hover:bg-primary/90 disabled:opacity-40 transition-all"
-          >
-            {isPending
-              ? "Mise à jour..."
-              : `Appliquer aux ${selectedVisible.length} jouet(s)`}
-          </button>
-        </div>
-
-        <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
-          {/* 1. Univers / Franchise unique */}
-          <div className="rounded-xl border border-border/60 bg-secondary/30 p-3 space-y-2.5">
-            <label className="font-semibold text-foreground block">
-              Univers / Franchise
-            </label>
-            <select
-              value={franchiseMode}
-              onChange={(e) =>
-                setFranchiseMode(
-                  e.target.value as "keep" | "replace" | "add" | "clear"
-                )
-              }
-              suppressHydrationWarning
-              className="w-full px-3 py-1.5 rounded-lg border border-border bg-background text-foreground"
-            >
-              <option value="keep">Ne pas modifier</option>
-              <option value="replace">Remplacer par 1 franchise unique</option>
-              <option value="add">Ajouter sans retirer l&apos;existant</option>
-              <option value="clear">Retirer les franchises</option>
-            </select>
-
-            {franchiseMode === "replace" && (
-              <SmartSelect
-                id="batch-single-franchise"
-                entityType="franchise"
-                label="Franchise unique"
-                placeholder="Ex. Pixar, DC Comics, Star Wars…"
-                value={singleFranchise}
-                onChange={setSingleFranchise}
-                disabled={isPending}
-              />
-            )}
-            {franchiseMode === "add" && (
-              <SmartSelectMulti
-                id="batch-multi-franchise"
-                entityType="franchise"
-                label="Franchises à ajouter"
-                placeholder="Rechercher ou créer…"
-                values={multiFranchises}
-                onChange={setMultiFranchises}
-                disabled={isPending}
-              />
-            )}
-          </div>
-
-          {/* 2. Film / Série */}
-          <div className="rounded-xl border border-border/60 bg-secondary/30 p-3 space-y-2.5">
-            <label className="font-semibold text-foreground block">
-              Film / Série / Sous-univers
-            </label>
-            <select
-              value={seriesMode}
-              onChange={(e) =>
-                setSeriesMode(e.target.value as "keep" | "set" | "clear")
-              }
-              suppressHydrationWarning
-              className="w-full px-3 py-1.5 rounded-lg border border-border bg-background text-foreground"
-            >
-              <option value="keep">Ne pas modifier</option>
-              <option value="set">Définir / remplacer le film</option>
-              <option value="clear">Vider le champ film</option>
-            </select>
-
-            {seriesMode === "set" && (
-              <>
-                <input
-                  list="batch-series-suggestions"
-                  value={seriesValue}
-                  onChange={(e) => setSeriesValue(e.target.value)}
-                  autoComplete="off"
-                  data-lpignore="true"
-                  suppressHydrationWarning
-                  placeholder="Ex. Toy Story, Cars, Zootopie…"
-                  className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground"
-                />
-                <datalist id="batch-series-suggestions">
-                  {seriesList.map((s) => (
-                    <option key={s.slug} value={s.name} />
-                  ))}
-                </datalist>
-              </>
-            )}
-          </div>
-
-          {/* 3. Personnage(s) */}
-          <div className="rounded-xl border border-border/60 bg-secondary/30 p-3 space-y-2.5">
-            <label className="font-semibold text-foreground block">
-              Personnage(s)
-            </label>
-            <select
-              value={characterMode}
-              onChange={(e) =>
-                setCharacterMode(
-                  e.target.value as "keep" | "add" | "replace" | "clear"
-                )
-              }
-              suppressHydrationWarning
-              className="w-full px-3 py-1.5 rounded-lg border border-border bg-background text-foreground"
-            >
-              <option value="keep">Ne pas modifier</option>
-              <option value="add">Ajouter aux personnages existants</option>
-              <option value="replace">Remplacer les personnages</option>
-              <option value="clear">Vider les personnages</option>
-            </select>
-
-            {(characterMode === "add" || characterMode === "replace") && (
-              <SmartSelectMulti
-                id="batch-characters"
-                entityType="character"
-                label="Personnages"
-                placeholder="Ex. Buzz l'éclair, Stitch…"
-                values={selectedChars}
-                onChange={setSelectedChars}
-                disabled={isPending}
-              />
-            )}
-          </div>
-        </div>
-
-        <div className="pt-1 border-t border-border/50 space-y-3">
-          <button
-            type="button"
-            onClick={() => setShowExtraBatch((v) => !v)}
-            className="text-xs font-semibold text-primary hover:underline"
-          >
-            {showExtraBatch
-              ? "− Masquer Studio & Lieu d'achat"
-              : "+ Modifier aussi Studio / Fabricant & Lieu d'achat"}
-          </button>
-
-          {showExtraBatch && (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
-              <div className="rounded-xl border border-border/60 bg-secondary/30 p-3 space-y-2.5">
-                <label className="font-semibold text-foreground block">
-                  Studio / Fabricant
-                </label>
-                <select
-                  value={studioMode}
-                  onChange={(e) =>
-                    setStudioMode(e.target.value as "keep" | "set" | "clear")
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={toggleSelectPage}
+                className="px-3 py-1.5 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-xs font-semibold text-foreground"
+              >
+                {allPageSelected
+                  ? "Désélectionner la page"
+                  : `Cocher cette page (${paginatedToys.length})`}
+              </button>
+              {visibleToys.length > paginatedToys.length && (
+                <button
+                  type="button"
+                  onClick={
+                    selectedVisible.length === visibleToys.length
+                      ? () => setSelectedIds(new Set())
+                      : selectAllFiltered
                   }
-                  suppressHydrationWarning
-                  className="w-full px-3 py-1.5 rounded-lg border border-border bg-background text-foreground"
+                  className="px-3 py-1.5 rounded-xl bg-secondary hover:bg-secondary/80 border border-border text-xs font-semibold text-foreground"
                 >
-                  <option value="keep">Ne pas modifier</option>
-                  <option value="set">Définir / remplacer le studio</option>
-                  <option value="clear">Vider le studio</option>
-                </select>
-                {studioMode === "set" && (
-                  <SmartSelect
-                    id="batch-studio"
-                    entityType="studio"
-                    label="Studio"
-                    placeholder="Ex. The LEGO Group, Funko…"
-                    value={selectedStudio}
-                    onChange={setSelectedStudio}
-                    disabled={isPending}
-                  />
-                )}
-              </div>
-
-              <div className="rounded-xl border border-border/60 bg-secondary/30 p-3 space-y-2.5">
-                <label className="font-semibold text-foreground block">
-                  Lieu d&apos;achat
-                </label>
-                <select
-                  value={locationMode}
-                  onChange={(e) =>
-                    setLocationMode(e.target.value as "keep" | "set" | "clear")
-                  }
-                  suppressHydrationWarning
-                  className="w-full px-3 py-1.5 rounded-lg border border-border bg-background text-foreground"
-                >
-                  <option value="keep">Ne pas modifier</option>
-                  <option value="set">Définir / remplacer le lieu</option>
-                  <option value="clear">Vider le lieu</option>
-                </select>
-                {locationMode === "set" && (
-                  <SmartSelect
-                    id="batch-location"
-                    entityType="location"
-                    label="Lieu d'achat"
-                    placeholder="Ex. Disneyland Paris, Bretagne…"
-                    value={selectedLocation}
-                    onChange={setSelectedLocation}
-                    disabled={isPending}
-                  />
-                )}
-              </div>
+                  {selectedVisible.length === visibleToys.length
+                    ? "Tout désélectionner"
+                    : `Tout cocher (${visibleToys.length})`}
+                </button>
+              )}
             </div>
           )}
         </div>
       </div>
 
-      {/* Liste des jouets */}
-      <div className="rounded-2xl border border-border/60 bg-card divide-y divide-border/50 overflow-hidden shadow-sm">
-        {visibleToys.map((toy) => {
-          const checked = selectedIds.has(toy.id);
-          return (
-            <label
-              key={toy.id}
-              className={`flex items-start gap-3 px-4 py-3 cursor-pointer transition-colors ${
-                checked ? "bg-primary/5" : "hover:bg-secondary/40"
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={checked}
-                onChange={() => toggleOne(toy.id)}
-                disabled={isPending}
+      {/* Panneau d'édition par lot — affiché clairement dès qu'au moins 1 jouet est coché */}
+      {selectedVisible.length > 0 && (
+        <div className="rounded-2xl border border-primary/40 bg-card p-4 space-y-4 shadow-md animate-in fade-in duration-200">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-foreground">
+                Modification groupée ({selectedVisible.length} jouet
+                {selectedVisible.length > 1 ? "s" : ""} coché
+                {selectedVisible.length > 1 ? "s" : ""})
+              </h2>
+              <p className="text-[11px] text-muted-foreground">
+                Seuls les champs ci-dessous où vous choisissez une action seront modifiés.
+              </p>
+            </div>
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setSelectedIds(new Set())}
+                className="px-3 py-2 rounded-xl bg-secondary text-foreground text-xs font-semibold"
+              >
+                Annuler sélection
+              </button>
+              <button
+                type="button"
+                disabled={isPending || !hasAnyAction}
+                onClick={handleApplyBatch}
+                className="px-4 py-2 rounded-xl bg-primary text-primary-foreground text-xs font-bold shadow-sm hover:bg-primary/90 disabled:opacity-40 transition-all"
+              >
+                {isPending
+                  ? "Application..."
+                  : `Appliquer aux ${selectedVisible.length} jouet(s)`}
+              </button>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-4 text-xs">
+            <div className="rounded-xl border border-border/60 bg-secondary/30 p-3 space-y-2.5">
+              <label className="font-semibold text-foreground block">
+                Univers / Franchise
+              </label>
+              <select
+                value={franchiseMode}
+                onChange={(e) =>
+                  setFranchiseMode(
+                    e.target.value as "keep" | "replace" | "add" | "clear"
+                  )
+                }
                 suppressHydrationWarning
-                className="mt-1 rounded border-border"
-              />
-              <div className="flex-1 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-bold text-sm text-foreground">
-                    {toy.nom}
-                  </span>
-                  {toy.themeName && (
-                    <span className="text-[11px] bg-secondary text-secondary-foreground px-2 py-0.5 rounded-full">
-                      {toy.themeName}
-                    </span>
+                className="w-full px-3 py-1.5 rounded-lg border border-border bg-background text-foreground"
+              >
+                <option value="keep">Ne pas modifier</option>
+                <option value="replace">Remplacer par 1 franchise unique</option>
+                <option value="add">Ajouter sans retirer l&apos;existant</option>
+                <option value="clear">Retirer les franchises</option>
+              </select>
+
+              {franchiseMode === "replace" && (
+                <SmartSelect
+                  id="batch-single-franchise"
+                  entityType="franchise"
+                  label="Franchise unique"
+                  placeholder="Ex. Pixar, DC Comics, Star Wars…"
+                  value={singleFranchise}
+                  onChange={setSingleFranchise}
+                  disabled={isPending}
+                />
+              )}
+              {franchiseMode === "add" && (
+                <SmartSelectMulti
+                  id="batch-multi-franchise"
+                  entityType="franchise"
+                  label="Franchises à ajouter"
+                  placeholder="Rechercher ou créer…"
+                  values={multiFranchises}
+                  onChange={setMultiFranchises}
+                  disabled={isPending}
+                />
+              )}
+            </div>
+
+            <div className="rounded-xl border border-border/60 bg-secondary/30 p-3 space-y-2.5">
+              <label className="font-semibold text-foreground block">
+                Film / Série / Sous-univers
+              </label>
+              <select
+                value={seriesMode}
+                onChange={(e) =>
+                  setSeriesMode(e.target.value as "keep" | "set" | "clear")
+                }
+                suppressHydrationWarning
+                className="w-full px-3 py-1.5 rounded-lg border border-border bg-background text-foreground"
+              >
+                <option value="keep">Ne pas modifier</option>
+                <option value="set">Définir / remplacer le film</option>
+                <option value="clear">Vider le champ film</option>
+              </select>
+
+              {seriesMode === "set" && (
+                <>
+                  <input
+                    list="batch-series-suggestions"
+                    value={seriesValue}
+                    onChange={(e) => setSeriesValue(e.target.value)}
+                    autoComplete="off"
+                    data-lpignore="true"
+                    suppressHydrationWarning
+                    placeholder="Ex. Toy Story, Cars, Zootopie…"
+                    className="w-full px-3 py-2 rounded-lg border border-border bg-background text-foreground"
+                  />
+                  <datalist id="batch-series-suggestions">
+                    {seriesList.map((s) => (
+                      <option key={s.slug} value={s.name} />
+                    ))}
+                  </datalist>
+                </>
+              )}
+            </div>
+
+            <div className="rounded-xl border border-border/60 bg-secondary/30 p-3 space-y-2.5">
+              <label className="font-semibold text-foreground block">
+                Personnage(s)
+              </label>
+              <select
+                value={characterMode}
+                onChange={(e) =>
+                  setCharacterMode(
+                    e.target.value as "keep" | "add" | "replace" | "clear"
+                  )
+                }
+                suppressHydrationWarning
+                className="w-full px-3 py-1.5 rounded-lg border border-border bg-background text-foreground"
+              >
+                <option value="keep">Ne pas modifier</option>
+                <option value="add">Ajouter aux personnages existants</option>
+                <option value="replace">Remplacer les personnages</option>
+                <option value="clear">Vider les personnages</option>
+              </select>
+
+              {(characterMode === "add" || characterMode === "replace") && (
+                <SmartSelectMulti
+                  id="batch-characters"
+                  entityType="character"
+                  label="Personnages"
+                  placeholder="Ex. Buzz l'éclair, Stitch…"
+                  values={selectedChars}
+                  onChange={setSelectedChars}
+                  disabled={isPending}
+                />
+              )}
+            </div>
+          </div>
+
+          <div className="pt-1 border-t border-border/50 space-y-3">
+            <button
+              type="button"
+              onClick={() => setShowExtraBatch((v) => !v)}
+              className="text-xs font-semibold text-primary hover:underline"
+            >
+              {showExtraBatch
+                ? "− Masquer Studio & Lieu d'achat"
+                : "+ Modifier aussi Studio / Fabricant & Lieu d'achat"}
+            </button>
+
+            {showExtraBatch && (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+                <div className="rounded-xl border border-border/60 bg-secondary/30 p-3 space-y-2.5">
+                  <label className="font-semibold text-foreground block">
+                    Studio / Fabricant
+                  </label>
+                  <select
+                    value={studioMode}
+                    onChange={(e) =>
+                      setStudioMode(e.target.value as "keep" | "set" | "clear")
+                    }
+                    suppressHydrationWarning
+                    className="w-full px-3 py-1.5 rounded-lg border border-border bg-background text-foreground"
+                  >
+                    <option value="keep">Ne pas modifier</option>
+                    <option value="set">Définir / remplacer le studio</option>
+                    <option value="clear">Vider le studio</option>
+                  </select>
+                  {studioMode === "set" && (
+                    <SmartSelect
+                      id="batch-studio"
+                      entityType="studio"
+                      label="Studio"
+                      placeholder="Ex. The LEGO Group, Funko…"
+                      value={selectedStudio}
+                      onChange={setSelectedStudio}
+                      disabled={isPending}
+                    />
                   )}
                 </div>
-                <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground mt-1">
-                  <span>
-                    Univers :{" "}
-                    <strong className="text-foreground">
-                      {toy.franchiseNames.length > 0
-                        ? toy.franchiseNames.join(", ")
-                        : "—"}
-                    </strong>
-                  </span>
-                  <span>
-                    Film :{" "}
-                    <strong className="text-foreground">
-                      {toy.series || "—"}
-                    </strong>
-                  </span>
-                  <span>
-                    Personnage(s) :{" "}
-                    <strong className="text-foreground">
-                      {toy.characterNames.length > 0
-                        ? toy.characterNames.join(", ")
-                        : "—"}
-                    </strong>
-                  </span>
-                  {toy.studioNames.length > 0 && (
-                    <span>
-                      Studio :{" "}
-                      <strong className="text-foreground">
-                        {toy.studioNames.join(", ")}
-                      </strong>
-                    </span>
+
+                <div className="rounded-xl border border-border/60 bg-secondary/30 p-3 space-y-2.5">
+                  <label className="font-semibold text-foreground block">
+                    Lieu d&apos;achat
+                  </label>
+                  <select
+                    value={locationMode}
+                    onChange={(e) =>
+                      setLocationMode(e.target.value as "keep" | "set" | "clear")
+                    }
+                    suppressHydrationWarning
+                    className="w-full px-3 py-1.5 rounded-lg border border-border bg-background text-foreground"
+                  >
+                    <option value="keep">Ne pas modifier</option>
+                    <option value="set">Définir / remplacer le lieu</option>
+                    <option value="clear">Vider le lieu</option>
+                  </select>
+                  {locationMode === "set" && (
+                    <SmartSelect
+                      id="batch-location"
+                      entityType="location"
+                      label="Lieu d'achat"
+                      placeholder="Ex. Disneyland Paris, Bretagne…"
+                      value={selectedLocation}
+                      onChange={setSelectedLocation}
+                      disabled={isPending}
+                    />
                   )}
                 </div>
               </div>
-            </label>
-          );
-        })}
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* En-tête colonnes desktop + liste des jouets avec édition directe */}
+      <div className="rounded-2xl border border-border/60 bg-card divide-y divide-border/50 overflow-hidden shadow-sm">
+        {paginatedToys.length > 0 && (
+          <div className="hidden xl:grid xl:grid-cols-[minmax(200px,1.2fr)_minmax(170px,1fr)_minmax(170px,1fr)_minmax(220px,1.3fr)_auto] items-center gap-2.5 px-4 py-2.5 bg-secondary/40 text-[11px] font-bold uppercase tracking-wide text-muted-foreground">
+            <span>Jouet</span>
+            <span>Univers / Franchise</span>
+            <span>Film / Série</span>
+            <span>Personnage(s)</span>
+            <span className="text-right">Détails</span>
+          </div>
+        )}
+
+        {paginatedToys.map((toy) => (
+          <InAppToyInlineRow
+            key={toy.id}
+            toy={toy}
+            checked={selectedIds.has(toy.id)}
+            franchises={sortedFranchises}
+            seriesList={seriesList}
+            characters={characters}
+            studios={studios}
+            locations={locations}
+            onToggleSelect={toggleOne}
+            onSaved={() => {
+              router.refresh();
+            }}
+            onError={(err) => onNotify("error", err)}
+          />
+        ))}
 
         {visibleToys.length === 0 && (
           <p className="p-8 text-center text-sm text-muted-foreground">
@@ -630,6 +663,31 @@ export function InAppToysBatchTab({
           </p>
         )}
       </div>
+
+      {/* Pagination */}
+      {totalPages > 1 && (
+        <div className="flex items-center justify-center gap-3 pt-1 text-xs">
+          <button
+            type="button"
+            disabled={safePage <= 1}
+            onClick={() => setPage((p) => Math.max(1, p - 1))}
+            className="px-3 py-1.5 rounded-xl bg-card border border-border font-semibold disabled:opacity-40"
+          >
+            ← Précédent
+          </button>
+          <span className="text-muted-foreground font-medium">
+            Page {safePage} / {totalPages}
+          </span>
+          <button
+            type="button"
+            disabled={safePage >= totalPages}
+            onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+            className="px-3 py-1.5 rounded-xl bg-card border border-border font-semibold disabled:opacity-40"
+          >
+            Suivant →
+          </button>
+        </div>
+      )}
     </div>
   );
 }
