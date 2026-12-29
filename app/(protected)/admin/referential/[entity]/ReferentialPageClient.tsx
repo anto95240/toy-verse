@@ -97,6 +97,9 @@ export default function ReferentialPageClient({
         placeholder={`Rechercher dans ${label.toLowerCase()}...`}
         value={searchQuery}
         onChange={(e) => setSearchQuery(e.target.value)}
+        autoComplete="off"
+        data-lpignore="true"
+        suppressHydrationWarning
         className="w-full px-3 py-2 rounded-lg border border-white/20 bg-white/10 text-white placeholder-gray-400 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/50"
       />
 

@@ -6,6 +6,7 @@
  */
 
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { createSupabaseAdmin } from "@/lib/supabase/admin";
 import { redirect, notFound } from "next/navigation";
 import type { ReferentialEntityKey } from "@/types/theme";
 import {
@@ -48,6 +49,9 @@ export default async function ReferentialEntityPage({
   const { data: { user } } = await supabase.auth.getUser();
   if (!user) redirect("/auth");
 
+  // Lecture admin : plusieurs tables de référentiels (franchises, characters, locations, categories_v2) bloquent la lecture directe via RLS
+  const adminDb = createSupabaseAdmin();
+
   // Chargement des données selon le type d'entité
   let items: unknown[] = [];
   let tree: unknown[] | null = null;
@@ -57,8 +61,8 @@ export default async function ReferentialEntityPage({
   switch (entityType) {
     case "category": {
       const [cats, frs, toysRes] = await Promise.all([
-        getCategoriesV2(supabase),
-        getFranchises(supabase),
+        getCategoriesV2(adminDb, true),
+        getFranchises(adminDb),
         supabase.from("toys").select("category_ids").eq("user_id", user.id),
       ]);
       items = cats;
@@ -72,14 +76,14 @@ export default async function ReferentialEntityPage({
       break;
     }
     case "studio": {
-      const studios = await getStudios(supabase);
+      const studios = await getStudios(adminDb, true);
       items = studios;
       tree  = buildStudioTree(studios);
       break;
     }
     case "franchise": {
       const [frs, toysRes] = await Promise.all([
-        getFranchises(supabase),
+        getFranchises(adminDb, true),
         supabase.from("toys").select("franchise_ids").eq("user_id", user.id),
       ]);
       items = frs;
@@ -91,11 +95,11 @@ export default async function ReferentialEntityPage({
       break;
     }
     case "character": {
-      items = await getCharacters(supabase);
+      items = await getCharacters(adminDb, true);
       break;
     }
     case "location": {
-      const locs = await getLocations(supabase);
+      const locs = await getLocations(adminDb, true);
       items = locs;
       tree  = buildLocationTree(locs);
       break;
