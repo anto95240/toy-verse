@@ -150,88 +150,79 @@ export async function POST(req: Request) {
 
     let parsed: RecognitionResponse | null = null;
 
-    if (catalogEntries.length > 700) {
-      // Très grande collection : passe 1 avec image pour identifier, passe 2 texte seul sur le top 160
-      const identifyPrompt = `Expert jouets de collection. Observe d'abord le FORMAT exact (briques/tenons = LEGO, tête carrée/yeux ronds noirs = Funko Pop, Playmobil, figurine lisse PVC/résine, peluche, puzzle…).
-Thèmes possibles : ${themeList}
-Identifie ce jouet (JSON strict):
-{"nom":"string|null","theme_name":"(${themeList})|null","category_name":"(${catList})|null","studio_name":"(${stuList})|null","franchise_name":"(${fraList})|null","character_names":["string"],"numero":"string|null","release_date":2024,"nb_pieces":null,"taille":null,"keywords":["mot1","mot2"]}`;
-      const pass1Result = await callGeminiDetailed(identifyPrompt, imageBase64, 1, {
-        preferFastModel: true,
-        timeoutMs: 8000,
-      });
-      if (!pass1Result.text) {
-        return geminiErrorResponse(pass1Result);
-      }
-      const pass1 = parseGeminiJSON<RecognitionIdentified>(pass1Result.text);
-      if (pass1) {
-        const compatibleEntries = catalogEntries.filter((entry) =>
-          isIdentifiedCompatibleWithToy(pass1, {
-            themeName: entry.theme,
-            nom: entry.nom,
-            studio: entry.studio,
-            categorie: entry.categorie,
-            numero: entry.numero,
-          })
-        );
-        const pool = compatibleEntries.length > 0 ? compatibleEntries : catalogEntries;
-        const candidateEntries = [...pool]
-          .map((entry) => ({ entry, score: scoreCatalogCandidate(entry, pass1) }))
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 160)
-          .map((x) => x.entry);
+    // Étape 1 : Identification visuelle PUREMENT AVEUGLE (sans la collection dans le prompt,
+    // afin d'éviter que l'IA ne hallucine un jouet existant comme "Krokmou et son mouton").
+    const identifyPrompt = `Expert jouets de collection. Observe UNIQUEMENT le jouet principal au PREMIER PLAN / AU CENTRE de la photo (ignore les autres jouets autour ou en arrière-plan).
+Décris d'abord sa matière et sa fabrication réelles dans "visual_observation" (ex: briques LEGO avec tenons visibles, Funko Pop tête carrée yeux noirs, Playmobil, figurine PVC/résine moulée, peluche, puzzle, véhicule miniature…).
+N'invente aucun accessoire ou personnage absent de la photo.
 
-        const matchPrompt = `Jouet identifié : ${JSON.stringify(pass1)}
-Collection (${candidateEntries.length} candidats, format ID|Nom|Thème|Catégorie|Univers|Studio|Num|Persos) :
+Thèmes possibles : ${themeList}
+Catégories : ${catList}
+Studios / Marques : ${stuList}
+Franchises : ${fraList}
+
+Réponds en JSON strict (inclus dans "keywords" le nom FR, EN et mots-clés visuels) :
+{"visual_observation":"string","nom":"string|null","theme_name":"(${themeList})|null","category_name":"(${catList})|null","studio_name":"(${stuList})|null","franchise_name":"(${fraList})|null","character_names":["string"],"numero":"string|null","release_date":null,"nb_pieces":null,"taille":null,"keywords":["mot1","mot2"]}`;
+
+    const pass1Result = await callGeminiDetailed(identifyPrompt, imageBase64, 1, {
+      preferFastModel: true,
+      timeoutMs: 8000,
+    });
+    if (!pass1Result.text) {
+      return geminiErrorResponse(pass1Result);
+    }
+
+    const pass1 = parseGeminiJSON<RecognitionIdentified>(pass1Result.text);
+    if (!pass1) {
+      return NextResponse.json(
+        { error: "Impossible d'analyser la réponse visuelle" },
+        { status: 500 }
+      );
+    }
+
+    // Étape 2 : Filtrage strict par compatibilité format/thème/numéro, puis comparaison texte uniquement sur les meilleurs candidats.
+    const compatibleEntries = catalogEntries.filter((entry) =>
+      isIdentifiedCompatibleWithToy(pass1, {
+        themeName: entry.theme,
+        nom: entry.nom,
+        studio: entry.studio,
+        categorie: entry.categorie,
+        numero: entry.numero,
+      })
+    );
+
+    if (compatibleEntries.length === 0) {
+      parsed = { identified: pass1, matches: [] };
+    } else {
+      const rankedCompatible = [...compatibleEntries]
+        .map((entry) => ({ entry, score: scoreCatalogCandidate(entry, pass1) }))
+        .sort((a, b) => b.score - a.score);
+
+      const scoredOnly = rankedCompatible
+        .filter((x) => x.score > 0)
+        .slice(0, 35)
+        .map((x) => x.entry);
+      const candidateEntries =
+        scoredOnly.length > 0 ? scoredOnly : compatibleEntries.slice(0, 15);
+
+      const matchPrompt = `Jouet identifié visuellement : ${JSON.stringify(pass1)}
+Candidats de même format dans la collection (${candidateEntries.length}, format ID|Nom|Thème|Catégorie|Univers|Studio|Num|Persos) :
 ${buildCompactCatalogText(candidateEntries)}
 
 RÈGLES STRICTES :
-1. Même thème/format obligatoire (LEGO ≠ Figurine ≠ Funko Pop ≠ Playmobil ≠ Peluche ≠ Puzzle ≠ Véhicule ≠ Porte-clés…).
-2. Même produit exact : si c'est le même personnage dans une autre édition, pose, tenue ou un autre numéro, retourne {"matches":[]}.
+1. Même thème/format obligatoire (LEGO ≠ Figurine ≠ Funko Pop ≠ Playmobil ≠ Peluche ≠ Puzzle…).
+2. Même produit exact : si c'est le même personnage dans une autre édition, scène, accessoire, pose ou un autre numéro, retourne {"matches":[]}.
 3. En cas de doute (confiance < 75), retourne {"matches":[]}.
 Retourne UNIQUEMENT {"matches":[{"toyId":"uuid","confidence":92,"reason":"Courte explication"}]}.`;
 
-        const pass2Result = await callGeminiDetailed(matchPrompt, undefined, 1, {
-          preferFastModel: true,
-          timeoutMs: 8000,
-        });
-        const pass2 = pass2Result.text
-          ? parseGeminiJSON<{ matches?: RecognitionResponse["matches"] }>(pass2Result.text)
-          : null;
-        parsed = { identified: pass1, matches: pass2?.matches ?? [] };
-      }
-    } else {
-      const prompt = `Expert jouets de collection.
-1. Analyse d'abord la photo SANS te laisser influencer par la collection :
-   - Format / matière : briques/tenons = LEGO, tête carrée/yeux noirs = Funko Pop, Playmobil, PVC/résine = Figurine, Peluche, Puzzle, Véhicule, Carte, Porte-clés…
-   - Nom précis en français quand usuel (ex: Krokmou, Buzz l'Éclair), édition/variante, personnage(s), franchise, marque/studio et numéro de set/modèle si visible ou connu.
-2. Choisis le "theme_name" exact parmi : ${themeList}
-3. Cherche dans la collection UNIQUEMENT le jouet IDENTIQUE (même thème/format, même personnage, même édition/version et même numéro).
-
-Thèmes : ${themeList}
-Catégories : ${catList}
-Studios : ${stuList}
-Franchises : ${fraList}
-
-Collection (${catalogEntries.length} jouets, format ID|Nom|Thème|Catégorie|Univers|Studio|Num|Persos) :
-${buildCompactCatalogText(catalogEntries)}
-
-RÈGLES CRITIQUES :
-- Même personnage dans un AUTRE thème/format => JAMAIS de match (matches: []).
-- Même personnage et même thème mais AUTRE version/tenue/pose/numéro => JAMAIS de match (matches: []).
-- En cas de doute (confiance < 75), retourne matches: [].
-- Nom principal de franchise sans alias dans franchise_name.
-JSON strict :
-{"identified":{"nom":"","theme_name":null,"category_name":null,"studio_name":null,"franchise_name":null,"character_names":[],"numero":null,"release_date":null,"nb_pieces":null,"taille":null},"matches":[{"toyId":"uuid","confidence":92,"reason":"courte raison fr"}]}`;
-
-      const rawResult = await callGeminiDetailed(prompt, imageBase64, 1, {
+      const pass2Result = await callGeminiDetailed(matchPrompt, undefined, 1, {
         preferFastModel: true,
         timeoutMs: 8000,
       });
-      if (!rawResult.text) {
-        return geminiErrorResponse(rawResult);
-      }
-      parsed = parseGeminiJSON<RecognitionResponse>(rawResult.text);
+      const pass2 = pass2Result.text
+        ? parseGeminiJSON<{ matches?: RecognitionResponse["matches"] }>(pass2Result.text)
+        : null;
+      parsed = { identified: pass1, matches: pass2?.matches ?? [] };
     }
 
     if (!parsed || !parsed.identified) {

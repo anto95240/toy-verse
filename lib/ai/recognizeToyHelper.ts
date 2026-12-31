@@ -13,6 +13,7 @@ export interface CatalogEntry {
 }
 
 export interface RecognitionIdentified {
+  visual_observation?: string | null;
   nom: string | null;
   theme_name?: string | null;
   category_name: string | null;
