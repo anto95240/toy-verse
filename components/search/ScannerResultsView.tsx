@@ -24,6 +24,7 @@ export interface ScanMatch {
 export interface ScanApiResponse {
   identified: {
     nom: string | null;
+    theme_name?: string | null;
     category_name: string | null;
     studio_name: string | null;
     franchise_name: string | null;
@@ -54,7 +55,7 @@ export async function compressImageForScan(
       reject(new Error("Format d'image invalide"));
     };
     img.onload = () => {
-      const maxDim = 512;
+      const maxDim = 640;
       const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
       const width = Math.max(1, Math.round(img.width * scale));
       const height = Math.max(1, Math.round(img.height * scale));
@@ -64,7 +65,7 @@ export async function compressImageForScan(
       const ctx = canvas.getContext("2d");
       ctx?.drawImage(img, 0, 0, width, height);
       URL.revokeObjectURL(objectUrl);
-      const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
       resolve({ base64: dataUrl, previewUrl: dataUrl });
     };
     img.src = objectUrl;

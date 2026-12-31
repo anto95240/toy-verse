@@ -14,6 +14,7 @@ export interface CatalogEntry {
 
 export interface RecognitionIdentified {
   nom: string | null;
+  theme_name?: string | null;
   category_name: string | null;
   studio_name: string | null;
   franchise_name: string | null;
@@ -97,13 +98,105 @@ export function scoreCatalogCandidate(
   return score;
 }
 
+type ToyFormatFamily =
+  | "lego"
+  | "funko"
+  | "playmobil"
+  | "puzzle"
+  | "peluche"
+  | "figurine"
+  | "vehicule"
+  | "carte"
+  | "jeu"
+  | "livre"
+  | "porte_cles";
+
+function detectFormatFamily(text: string | null | undefined): ToyFormatFamily | null {
+  const t = norm(text);
+  if (!t) return null;
+  if (/\b(porte[- ]?cles?|keychain|pocket pop)\b/.test(t)) return "porte_cles";
+  if (/\b(lego|duplo|brickheadz|technic|brique|briques)\b/.test(t)) return "lego";
+  if (/\b(funko|funko\s*pop|pop)\b/.test(t)) return "funko";
+  if (/\bplaymobil\b/.test(t)) return "playmobil";
+  if (/\b(puzzle|puzzles|casse[- ]tete)\b/.test(t)) return "puzzle";
+  if (/\b(peluche|peluches|plush|plushie|squishmallow|doudou)\b/.test(t)) return "peluche";
+  if (/\b(voiture|voitures|vehicule|vehicules|hot\s*wheels|majorette|matchbox|die[- ]?cast)\b/.test(t)) {
+    return "vehicule";
+  }
+  if (/\b(carte|cartes|tcg|trading card)\b/.test(t)) return "carte";
+  if (/\b(jeu de societe|jeux de societe|board\s*game)\b/.test(t)) return "jeu";
+  if (/\b(livre|livres|bd|bande dessinee|manga|artbook|roman)\b/.test(t)) return "livre";
+  if (
+    /\b(figurine|figurines|statue|statuette|action figure|mystery mini|schleich|banpresto|beast kingdom|nendoroid|shfiguarts)\b/.test(
+      t
+    )
+  ) {
+    return "figurine";
+  }
+  return null;
+}
+
+function normalizeModelNumber(value: string | null | undefined): string {
+  return norm(value).replace(/^(n[°o]?|no\.?|#|set|ref\.?)\s*/i, "").replace(/[^a-z0-9]/g, "");
+}
+
+export function isIdentifiedCompatibleWithToy(
+  identified: RecognitionIdentified,
+  candidate: {
+    themeName: string;
+    nom: string;
+    studio?: string | null;
+    categorie?: string | null;
+    numero?: string | null;
+  }
+): boolean {
+  const idFamily =
+    detectFormatFamily(identified.theme_name) ??
+    detectFormatFamily(
+      [identified.studio_name, identified.category_name, identified.nom]
+        .filter(Boolean)
+        .join(" ")
+    );
+
+  const toyFamily =
+    detectFormatFamily(candidate.themeName) ??
+    detectFormatFamily(
+      [candidate.studio, candidate.categorie, candidate.nom]
+        .filter(Boolean)
+        .join(" ")
+    );
+
+  if (idFamily && toyFamily && idFamily !== toyFamily) {
+    return false;
+  }
+
+  const idNum = normalizeModelNumber(identified.numero);
+  const candNum = normalizeModelNumber(candidate.numero);
+  if (idNum.length >= 2 && candNum.length >= 2 && idNum !== candNum) {
+    return false;
+  }
+
+  return true;
+}
+
 export function pickSuggestedThemeId(
   themes: Theme[],
   identified: RecognitionIdentified
 ): string | null {
   if (themes.length === 0) return null;
+
+  const explicitTheme = norm(identified.theme_name);
+  if (explicitTheme) {
+    const exact = themes.find((t) => norm(t.name) === explicitTheme);
+    if (exact) return exact.id;
+    const partial = themes.find(
+      (t) => norm(t.name).includes(explicitTheme) || explicitTheme.includes(norm(t.name))
+    );
+    if (partial) return partial.id;
+  }
+
   const clues = norm(
-    [identified.category_name, identified.studio_name, identified.nom]
+    [identified.theme_name, identified.category_name, identified.studio_name, identified.nom]
       .filter(Boolean)
       .join(" ")
   );
@@ -117,6 +210,9 @@ export function pickSuggestedThemeId(
     if (tName.includes("playmobil") && clues.includes("playmobil")) return theme.id;
     if (tName.includes("figurine") && clues.includes("figurine")) return theme.id;
     if (tName.includes("puzzle") && clues.includes("puzzle")) return theme.id;
+    if (tName.includes("peluche") && (clues.includes("peluche") || clues.includes("plush"))) {
+      return theme.id;
+    }
   }
 
   return themes[0].id;
@@ -130,6 +226,7 @@ export function buildCompactCatalogText(entries: CatalogEntry[]): string {
         c.id,
         c.nom,
         c.theme,
+        c.categorie || "",
         c.franchise || "",
         c.studio || "",
         c.numero || "",
