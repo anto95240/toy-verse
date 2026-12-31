@@ -20,6 +20,7 @@ const SKIP_LABELS: Record<FieldKey, string> = {
   nb_pieces:   "Je ne connais pas le nombre de pièces",
   subcategory: "Je ne connais pas la sous-catégorie",
   franchise:   "Je ne connais pas la franchise",
+  series:      "Je ne connais pas le film ou la série",
   characters:  "Je ne connais pas le(s) personnage(s)",
   studio:      "Je ne connais pas le studio",
   taille:      "Je ne connais pas la taille",

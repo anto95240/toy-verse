@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import type { Toy } from "@/types/theme";
+import type { Theme, Toy } from "@/types/theme";
 import { FormInput } from "@/components/ui/FormInput";
 import SmartSelect, { type SmartSelectItem } from "@/components/ui/SmartSelect";
 import SmartSelectMulti from "@/components/ui/SmartSelectMulti";
@@ -26,7 +26,7 @@ export type ToyFormValues = Omit<Toy, "id" | "created_at"> & {
   _v2_category: SmartSelectItem | null;
   _v2_subcategory: SmartSelectItem | null;
   _v2_studio: SmartSelectItem | null;
-  _v2_franchise: SmartSelectItem | null;
+  _v2_franchises: SmartSelectItem[];
   _v2_characters: SmartSelectItem[];
   _v2_location: SmartSelectItem | null;
   custom_fields_values?: Record<string, unknown> | null;
@@ -45,6 +45,11 @@ interface ToyFormProps {
   onSubmit: (e: React.FormEvent) => void;
   onClose: () => void;
   isEditMode?: boolean;
+  themeSelector?: {
+    themes: Theme[];
+    selectedThemeId: string;
+    onSelectTheme: (themeId: string) => void;
+  };
 }
 
 export function createEmptyToyFormValues(
@@ -74,7 +79,7 @@ export function createEmptyToyFormValues(
     _v2_category: null,
     _v2_subcategory: null,
     _v2_studio: null,
-    _v2_franchise: null,
+    _v2_franchises: [],
     _v2_characters: [],
     _v2_location: null,
     custom_fields_values: {},
@@ -86,7 +91,9 @@ export function serializeToyFormValues(
 ): Omit<Toy, "id" | "created_at"> {
   const legacyStudioParts: string[] = [];
   if (form._v2_studio) legacyStudioParts.push(form._v2_studio.name);
-  if (form._v2_franchise) legacyStudioParts.push(form._v2_franchise.name);
+  if (form._v2_franchises.length > 0) {
+    legacyStudioParts.push(...form._v2_franchises.map((f) => f.name));
+  }
   const legacyStudio = legacyStudioParts.length > 0
     ? legacyStudioParts.join(" / ")
     : form.studio || "";
@@ -111,7 +118,7 @@ export function serializeToyFormValues(
       ...(form._v2_subcategory ? [form._v2_subcategory.id] : []),
     ],
     studio_ids: form._v2_studio ? [form._v2_studio.id] : [],
-    franchise_ids: form._v2_franchise ? [form._v2_franchise.id] : [],
+    franchise_ids: form._v2_franchises.map((f) => f.id),
     character_ids: form._v2_characters.map((c) => c.id),
     location_ids: form._v2_location ? [form._v2_location.id] : [],
     custom_fields_values: form.custom_fields_values || {},
@@ -123,6 +130,7 @@ const ALL_FIELDS: FieldKey[] = [
   "nb_pieces",
   "subcategory",
   "franchise",
+  "series",
   "characters",
   "studio",
   "taille",
@@ -140,6 +148,7 @@ export default function ToyForm({
   onSubmit,
   onClose,
   isEditMode = false,
+  themeSelector,
 }: ToyFormProps) {
   const legacyProfile = React.useMemo(
     () =>
@@ -290,14 +299,26 @@ export default function ToyForm({
         );
       case "franchise":
         return (
-          <SmartSelect
+          <SmartSelectMulti
             key="franchise"
             id="franchise"
             entityType="franchise"
-            label={lbl("franchise", "Franchise")}
-            placeholder={ph("franchise", "Rechercher une franchise...")}
-            value={form._v2_franchise}
-            onChange={(item) => updateField("_v2_franchise", item)}
+            label={lbl("franchise", "Univers / Franchise(s)")}
+            placeholder={ph("franchise", "Ex. Disney, Toy Story, Star Wars…")}
+            values={form._v2_franchises}
+            onChange={(items) => updateField("_v2_franchises", items)}
+            disabled={loading}
+          />
+        );
+      case "series":
+        return (
+          <FormInput
+            key="series"
+            id="series"
+            label={lbl("series", "Film / Série / Sous-univers")}
+            placeholder={ph("series", "Ex. Toy Story, Avengers, The Mandalorian…")}
+            value={(form.custom_fields_values?.series as string) || ""}
+            onChange={(v) => updateCustomField("series", v.trim() ? v : null)}
             disabled={loading}
           />
         );
@@ -374,7 +395,9 @@ export default function ToyForm({
   };
 
   const renderCustomFields = () => {
-    const customFieldsDef = profile.custom_fields_definition || [];
+    const customFieldsDef = (profile.custom_fields_definition || []).filter(
+      (d) => d.id !== "series"
+    );
     if (customFieldsDef.length === 0) return null;
     return (
       <div className="pt-2 space-y-4">
@@ -472,6 +495,31 @@ export default function ToyForm({
       className="space-y-5"
       noValidate
     >
+      {themeSelector && themeSelector.themes.length > 0 && (
+        <div className="space-y-1.5 p-3 rounded-xl bg-primary/10 border border-primary/25">
+          <label
+            htmlFor="scan-theme-select"
+            className="text-xs font-bold uppercase tracking-wider text-primary block"
+          >
+            Thème du jouet *
+          </label>
+          <select
+            id="scan-theme-select"
+            value={themeSelector.selectedThemeId}
+            onChange={(e) => themeSelector.onSelectTheme(e.target.value)}
+            disabled={loading}
+            className="w-full bg-background border border-border rounded-lg px-3 py-2 text-sm font-medium text-foreground focus:outline-none focus:border-primary"
+            required
+          >
+            {themeSelector.themes.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
+
       {profile.hint && (
         <p className="text-sm text-muted-foreground bg-secondary/50 border border-border rounded-lg px-3 py-2">
           {profile.hint}

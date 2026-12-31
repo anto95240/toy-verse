@@ -67,6 +67,7 @@ interface ToyPageContentProps {
   onReleaseYearChange: (year: string) => void;
   onGiftOccasionChange: (occasion: string) => void;
   onGiftYearChange: (year: string) => void;
+  onWithoutUniverseChange?: (val: boolean) => void;
   onResetFilters: () => void;
   onEditToy: (toy: Toy) => void;
   onDeleteToy: (toyId: string) => void;
@@ -107,6 +108,7 @@ export default function ToyPageContent({
   onReleaseYearChange,
   onGiftOccasionChange,
   onGiftYearChange,
+  onWithoutUniverseChange,
   onResetFilters,
   onEditToy,
   onDeleteToy,
@@ -333,6 +335,7 @@ export default function ToyPageContent({
         onReleaseYearChange={onReleaseYearChange}
         onGiftOccasionChange={onGiftOccasionChange}
         onGiftYearChange={onGiftYearChange}
+        onWithoutUniverseChange={onWithoutUniverseChange}
         onResetFilters={onResetFilters}
         onClearSearch={handleClearSelection}
         isSearchActive={selectedToyId !== null}
@@ -372,6 +375,29 @@ export default function ToyPageContent({
             />
           </ThemeHeader>
 
+          {/* Bannière de vérification pour les jouets sans univers */}
+          {filters.withoutUniverse && (
+            <div className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-2xl bg-amber-500/10 border border-amber-500/30">
+              <div className="min-w-0">
+                <p className="text-sm font-bold text-foreground">
+                  Mode vérification : Jouets sans univers ({displayedToysCount})
+                </p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Seuls les jouets de {theme.themeName} n&apos;ayant aucune franchise/univers renseigné sont affichés.
+                </p>
+              </div>
+              {onWithoutUniverseChange && (
+                <button
+                  type="button"
+                  onClick={() => onWithoutUniverseChange(false)}
+                  className="px-3.5 py-2 rounded-xl text-xs font-bold bg-background border border-border hover:border-primary text-foreground transition-colors shrink-0"
+                >
+                  Afficher tout {theme.themeName}
+                </button>
+              )}
+            </div>
+          )}
+
           {/* Pagination au-dessus - visible sur mobile seulement */}
           {totalItems > itemsPerPage && (
             <div className="flex justify-center py-2 md:hidden">
@@ -409,7 +435,8 @@ export default function ToyPageContent({
               (view !== "wishlist" && filters.isSoon !== null) ||
               !!filters.releaseYear ||
               !!filters.giftOccasion ||
-              !!filters.giftYear
+              !!filters.giftYear ||
+              !!filters.withoutUniverse
             }
             onResetFilters={onResetFilters}
             currentThemeName={theme.themeName}
@@ -468,6 +495,7 @@ export default function ToyPageContent({
           onReleaseYearChange={onReleaseYearChange}
           onGiftOccasionChange={onGiftOccasionChange}
           onGiftYearChange={onGiftYearChange}
+          onWithoutUniverseChange={onWithoutUniverseChange}
           onResetFilters={onResetFilters}
           onClearSearch={handleClearSelection}
           isSearchActive={selectedToyId !== null}

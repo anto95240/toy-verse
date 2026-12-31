@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import React from "react";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
+  faChartColumn,
   faSignOutAlt,
   faUser,
   faChevronDown,
@@ -145,6 +146,15 @@ export default function Navbar({
             <ThemeToggle />
             {prenom && (
               <>
+                <Link
+                  href="/profile/stats"
+                  title="Statistiques de la collection"
+                  className={`hidden md:flex items-center justify-center hover:text-primary transition-colors lg:border-l lg:pl-4 border-border h-6 ${
+                    pathname === "/profile/stats" ? "text-primary" : "text-muted-foreground"
+                  }`}
+                >
+                  <FontAwesomeIcon icon={faChartColumn} className="text-lg" />
+                </Link>
                 <Link
                   href="/profile/type-toy"
                   title="Gérer les types de jouets"

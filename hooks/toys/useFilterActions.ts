@@ -71,6 +71,10 @@ export function useFilterActions(initial: Filters = DEFAULT_FILTERS) {
     setFilters((prev) => ({ ...prev, giftYear: year }));
   }, []);
 
+  const handleWithoutUniverseChange = useCallback((value: boolean) => {
+    setFilters((prev) => ({ ...prev, withoutUniverse: value }));
+  }, []);
+
   const resetFilters = useCallback(() => {
     setFilters(DEFAULT_FILTERS);
   }, []);
@@ -87,6 +91,7 @@ export function useFilterActions(initial: Filters = DEFAULT_FILTERS) {
     handleReleaseYearChange,
     handleGiftOccasionChange,
     handleGiftYearChange,
+    handleWithoutUniverseChange,
     resetFilters,
   };
 }

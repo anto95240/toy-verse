@@ -10,6 +10,14 @@ import {
   matchesNewTab,
   resolveThemeProfileForCheck,
 } from "@/utils/toyCompleteness";
+import { listActiveUniverses } from "@/lib/supabase/universes";
+import { buildUniverseCatalog } from "@/utils/universeCatalog";
+import type {
+  HomeViewMode,
+  PinnedShortcut,
+  UniverseCustomizationsMap,
+  UniverseGroupingMode,
+} from "@/types/universe";
 
 export const dynamic = "force-dynamic";
 
@@ -32,23 +40,25 @@ export default async function HomePage() {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const supabaseAny = supabase as any;
 
-  const [{ data: themes, error }, { data: profilesData }] = await Promise.all([
-    supabase
-      .from("themes")
-      .select(
-        `
+  const [{ data: themes, error }, { data: profilesData }, activeUniverses] =
+    await Promise.all([
+      supabase
+        .from("themes")
+        .select(
+          `
         *,
         toys(count)
       `
-      )
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false })
-      .returns<ThemeWithToys[]>(),
-    supabaseAny
-      .from("theme_profiles")
-      .select("*")
-      .eq("user_id", user.id),
-  ]);
+        )
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .returns<ThemeWithToys[]>(),
+      supabaseAny
+        .from("theme_profiles")
+        .select("*")
+        .eq("user_id", user.id),
+      listActiveUniverses(),
+    ]);
 
   if (error) {
     console.error(error);
@@ -109,6 +119,52 @@ export default async function HomePage() {
   }
 
   const prenom = user.user_metadata?.first_name || "Utilisateur";
+  const meta = user.user_metadata || {};
+
+  const initialViewMode: HomeViewMode =
+    meta.home_view_mode === "universes" ? "universes" : "themes";
+  const initialGroupingMode: UniverseGroupingMode =
+    meta.universe_grouping_mode === "franchise_first"
+      ? "franchise_first"
+      : meta.universe_grouping_mode === "series_group"
+        ? "series_group"
+        : "license_group";
+  const initialPinnedShortcuts: PinnedShortcut[] = Array.isArray(
+    meta.pinned_shortcuts
+  )
+    ? (meta.pinned_shortcuts as PinnedShortcut[])
+    : [];
+  const customizations =
+    (meta.universe_customizations as UniverseCustomizationsMap | undefined) ??
+    {};
+
+  const toysList = toysSummary || [];
+  const franchiseFirstCatalog = buildUniverseCatalog({
+    toys: toysList,
+    themes: sortedThemes,
+    franchises: activeUniverses,
+    groupingMode: "franchise_first",
+    customizations,
+    customProfilesById,
+  });
+
+  const licenseGroupCatalog = buildUniverseCatalog({
+    toys: toysList,
+    themes: sortedThemes,
+    franchises: activeUniverses,
+    groupingMode: "license_group",
+    customizations,
+    customProfilesById,
+  });
+
+  const seriesGroupCatalog = buildUniverseCatalog({
+    toys: toysList,
+    themes: sortedThemes,
+    franchises: activeUniverses,
+    groupingMode: "series_group",
+    customizations,
+    customProfilesById,
+  });
 
   return (
     <HomePageClient
@@ -117,7 +173,13 @@ export default async function HomePage() {
       prenom={prenom}
       recentCount={recentCount}
       wishlistCount={wishlistCount}
-      totalToysCount={(toysSummary || []).length}
+      totalToysCount={toysList.length}
+      initialViewMode={initialViewMode}
+      initialGroupingMode={initialGroupingMode}
+      initialPinnedShortcuts={initialPinnedShortcuts}
+      franchiseFirstCatalog={franchiseFirstCatalog}
+      licenseGroupCatalog={licenseGroupCatalog}
+      seriesGroupCatalog={seriesGroupCatalog}
     />
   );
 }

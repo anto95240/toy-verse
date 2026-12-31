@@ -3,93 +3,229 @@
  * Client partagé pour l'API Google Gemini
  */
 
-export async function callGemini(prompt: string, imageBase64?: string, retries = 3): Promise<string | null> {
+export type CallGeminiOptions = {
+  maxOutputTokens?: number;
+  timeoutMs?: number;
+  preferFastModel?: boolean;
+};
+
+export type GeminiErrorCode =
+  | "MISSING_KEY"
+  | "RATE_LIMIT"
+  | "OVERLOADED"
+  | "MODEL_NOT_FOUND"
+  | "AUTH_ERROR"
+  | "TIMEOUT"
+  | "MAX_TOKENS"
+  | "EMPTY_RESPONSE"
+  | "API_ERROR";
+
+export type CallGeminiResult = {
+  text: string | null;
+  errorCode?: GeminiErrorCode;
+  status?: number;
+  errorDetail?: string;
+};
+
+type GeminiPart = {
+  text?: string;
+  thought?: boolean;
+};
+
+type GeminiPayloadResponse = {
+  candidates?: Array<{
+    finishReason?: string;
+    content?: {
+      parts?: GeminiPart[];
+    };
+  }>;
+};
+
+const DEFAULT_MODEL = "gemini-3.8-flash";
+const FAST_MODEL = "gemini-3.5-flash-lite";
+
+export async function callGeminiDetailed(
+  prompt: string,
+  imageBase64?: string,
+  retries = 3,
+  options?: CallGeminiOptions
+): Promise<CallGeminiResult> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
     console.error("GEMINI_API_KEY manquante");
-    return null;
+    return { text: null, errorCode: "MISSING_KEY" };
   }
 
-  // Meilleur modèle Flash gratuit recommandé pour les nouveaux projets (2026)
-  const model = process.env.GEMINI_MODEL || "gemini-3.8-flash";
-  const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const configuredModel = process.env.GEMINI_MODEL?.trim();
+  const baseOrder = options?.preferFastModel
+    ? [FAST_MODEL, DEFAULT_MODEL]
+    : [DEFAULT_MODEL, FAST_MODEL];
+  const modelsToTry = configuredModel
+    ? Array.from(new Set([configuredModel, ...baseOrder]))
+    : baseOrder;
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const parts: any[] = [{ text: prompt }];
 
   if (imageBase64) {
-    // Nettoyage éventuel du préfixe data:image/...;base64,
-    const base64Data = imageBase64.replace(/^data:image\/\w+;base64,/, "");
+    const mimeMatch = imageBase64.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+    const mimeType = mimeMatch?.[1] || "image/jpeg";
+    const base64Data = imageBase64.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "");
     parts.push({
       inline_data: {
-        mime_type: "image/jpeg", // Fallback générique
-        data: base64Data
-      }
+        mime_type: mimeType,
+        data: base64Data,
+      },
     });
   }
 
   const payload = {
-    contents: [
-      {
-        parts: parts
-      }
-    ],
+    contents: [{ parts }],
     generationConfig: {
-      temperature: 0.2, // Faible température pour du JSON déterministe
-      response_mime_type: "application/json"
-    }
+      temperature: 0.2,
+      response_mime_type: "application/json",
+      ...(options?.maxOutputTokens ? { maxOutputTokens: options.maxOutputTokens } : {}),
+    },
   };
 
-  for (let attempt = 0; attempt < retries; attempt++) {
-    try {
-      const controller = new AbortController();
-      const timeoutId = setTimeout(() => controller.abort(), 30000); // 30s timeout
+  const timeoutMs = options?.timeoutMs ?? 30000;
+  let lastResult: CallGeminiResult = { text: null, errorCode: "API_ERROR" };
 
-      const res = await fetch(url, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-        signal: controller.signal
-      });
+  for (const model of modelsToTry) {
+    const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
 
-      clearTimeout(timeoutId);
+    for (let attempt = 0; attempt < retries; attempt++) {
+      try {
+        const controller = new AbortController();
+        const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
 
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        console.error(`[Gemini API] Erreur réseau (essai ${attempt + 1}/${retries}):`, res.status, err);
-        
-        if (res.status === 503 || res.status === 429 || res.status >= 500) {
-          if (attempt < retries - 1) {
-            await new Promise(r => setTimeout(r, 2000 * (attempt + 1))); // Backoff progressif
-            continue;
+        const res = await fetch(url, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+          signal: controller.signal,
+        });
+
+        clearTimeout(timeoutId);
+
+        if (!res.ok) {
+          const errBody = (await res.json().catch(() => ({}))) as {
+            error?: { message?: string };
+          };
+          const errMsg = errBody?.error?.message || `HTTP ${res.status}`;
+          console.error(
+            `[Gemini API] Erreur (${model}, essai ${attempt + 1}/${retries}):`,
+            res.status,
+            errMsg
+          );
+
+          if (res.status === 404) {
+            lastResult = {
+              text: null,
+              errorCode: "MODEL_NOT_FOUND",
+              status: res.status,
+              errorDetail: `${model}: ${errMsg}`,
+            };
+            break; // Essayer directement le modèle de secours
           }
+
+          if (res.status === 401 || res.status === 403) {
+            return {
+              text: null,
+              errorCode: "AUTH_ERROR",
+              status: res.status,
+              errorDetail: errMsg,
+            };
+          }
+
+          lastResult = {
+            text: null,
+            errorCode:
+              res.status === 429
+                ? "RATE_LIMIT"
+                : res.status === 503 || res.status >= 500
+                ? "OVERLOADED"
+                : "API_ERROR",
+            status: res.status,
+            errorDetail: errMsg,
+          };
+
+          if (res.status === 503 || res.status === 429 || res.status >= 500) {
+            if (attempt < retries - 1) {
+              await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+              continue;
+            }
+            break; // Passer au modèle de secours si disponible
+          }
+
+          return lastResult;
         }
-        return null;
-      }
 
-      const data = await res.json();
-      const text = data.candidates?.[0]?.content?.parts?.[0]?.text;
-      
-      if (!text) {
-        console.error("[Gemini API] Réponse vide ou format inattendu", data);
-        return null;
-      }
+        const data = (await res.json()) as GeminiPayloadResponse;
+        const candidate = data.candidates?.[0];
+        const responseParts = candidate?.content?.parts ?? [];
+        const text =
+          responseParts.find(
+            (p) => !p.thought && typeof p.text === "string" && p.text.trim().length > 0
+          )?.text ??
+          responseParts.find(
+            (p) => typeof p.text === "string" && p.text.trim().length > 0
+          )?.text;
 
-      return text;
-    } catch (err: unknown) {
-      if (err instanceof Error && err.name === 'AbortError') {
-        console.error(`[Gemini API] Timeout dépassé (30s) (essai ${attempt + 1}/${retries})`);
-      } else {
-        console.error(`[Gemini API] Exception (essai ${attempt + 1}/${retries}):`, err);
+        if (!text) {
+          console.error(
+            `[Gemini API] Réponse vide (${model}, finishReason=${candidate?.finishReason ?? "unknown"})`,
+            data
+          );
+          lastResult = {
+            text: null,
+            errorCode:
+              candidate?.finishReason === "MAX_TOKENS"
+                ? "MAX_TOKENS"
+                : "EMPTY_RESPONSE",
+            errorDetail: candidate?.finishReason,
+          };
+          break;
+        }
+
+        return { text };
+      } catch (err: unknown) {
+        if (err instanceof Error && err.name === "AbortError") {
+          console.error(
+            `[Gemini API] Timeout dépassé (${timeoutMs}ms, ${model}, essai ${attempt + 1}/${retries})`
+          );
+          lastResult = { text: null, errorCode: "TIMEOUT" };
+        } else {
+          console.error(
+            `[Gemini API] Exception (${model}, essai ${attempt + 1}/${retries}):`,
+            err
+          );
+          lastResult = {
+            text: null,
+            errorCode: "API_ERROR",
+            errorDetail: err instanceof Error ? err.message : undefined,
+          };
+        }
+
+        if (attempt < retries - 1) {
+          await new Promise((r) => setTimeout(r, 700 * (attempt + 1)));
+          continue;
+        }
       }
-      if (attempt < retries - 1) {
-        await new Promise(r => setTimeout(r, 2000 * (attempt + 1)));
-        continue;
-      }
-      return null;
     }
   }
-  return null;
+
+  return lastResult;
+}
+
+export async function callGemini(
+  prompt: string,
+  imageBase64?: string,
+  retries = 3,
+  options?: CallGeminiOptions
+): Promise<string | null> {
+  const result = await callGeminiDetailed(prompt, imageBase64, retries, options);
+  return result.text;
 }
 
 /**

@@ -6,13 +6,21 @@ import { isFieldHidden, getFieldLabel, getFieldPlaceholder } from "@/lib/themePr
 import type { ToyFormValues } from "@/components/toys/ToyForm";
 import type { ReferentialEntityKey } from "@/types/theme";
 
+type AISuggestionPayload = {
+  entityType: Suggestion["entityType"];
+  id: string;
+  name: string;
+  slug?: string;
+  confidence: number;
+};
+
 /** Champs référentiel déjà renseignés → pas besoin d'appeler l'IA pour les redire. */
 function countFilledReferentials(form: ToyFormValues): number {
   let n = 0;
   if (form._v2_category) n++;
   if (form._v2_subcategory) n++;
   if (form._v2_studio) n++;
-  if (form._v2_franchise) n++;
+  if (form._v2_franchises.length > 0) n++;
   if (form._v2_location) n++;
   if (form._v2_characters.length > 0) n++;
   if (form.numero) n++;
@@ -46,7 +54,7 @@ export function useToyForm(
   const hasV2Data =
     form._v2_subcategory ||
     form._v2_studio ||
-    form._v2_franchise ||
+    form._v2_franchises.length > 0 ||
     form._v2_characters.length > 0 ||
     form._v2_location;
 
@@ -65,8 +73,11 @@ export function useToyForm(
       }
     }
 
-    if (form._v2_franchise && !form._v2_franchise.id.startsWith("new:")) {
-      sources.push({ entity: "franchise", id: form._v2_franchise.id });
+    if (form._v2_franchises.length > 0) {
+      const lastFra = form._v2_franchises[form._v2_franchises.length - 1];
+      if (!lastFra.id.startsWith("new:")) {
+        sources.push({ entity: "franchise", id: lastFra.id });
+      }
     }
 
     if (sources.length === 0) return;
@@ -86,7 +97,12 @@ export function useToyForm(
           .filter((s: Suggestion) => !rejectedSuggestions.has(`${s.entityType}-${s.item.id}`))
           .filter((s: Suggestion) => {
             if (s.entityType === "studio" && profile.forcedStudioName) return false;
-            if (s.entityType === "franchise" && form._v2_franchise?.id === s.item.id) return false;
+            if (
+              s.entityType === "franchise" &&
+              form._v2_franchises.some((f) => f.id === s.item.id)
+            ) {
+              return false;
+            }
             if (s.entityType === "studio" && form._v2_studio?.id === s.item.id) return false;
             return true;
           });
@@ -105,7 +121,7 @@ export function useToyForm(
       .catch(() => {});
 
     return () => controller.abort();
-  }, [form._v2_characters, form._v2_franchise]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [form._v2_characters, form._v2_franchises]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // IA Gemini — uniquement si des champs manquent vraiment
   useEffect(() => {
@@ -136,7 +152,7 @@ export function useToyForm(
               category: form._v2_category?.name || null,
               subcategory: form._v2_subcategory?.name || null,
               studio: form._v2_studio?.name || null,
-              franchise: form._v2_franchise?.name || null,
+              franchise: form._v2_franchises.map((f) => f.name).join(", ") || null,
               location: form._v2_location?.name || null,
               characters: form._v2_characters.map((c) => c.name),
               numero: form.numero || null,
@@ -160,7 +176,7 @@ export function useToyForm(
         if (json.suggestions?.length > 0) {
           setForm((prev) => {
             const next = { ...prev };
-            json.suggestions.forEach((s: any) => {
+            json.suggestions.forEach((s: AISuggestionPayload) => {
               if (s.confidence < 95) return;
               const item = { id: s.id, name: s.name, slug: s.slug || "" };
               if (s.entityType === "category" && !next._v2_category) {
@@ -169,8 +185,11 @@ export function useToyForm(
               } else if (s.entityType === "studio" && !next._v2_studio && !profile.forcedStudioName) {
                 next._v2_studio = item;
                 autoApplied.add(`${s.entityType}-${s.id}`);
-              } else if (s.entityType === "franchise" && !next._v2_franchise) {
-                next._v2_franchise = item;
+              } else if (
+                s.entityType === "franchise" &&
+                !next._v2_franchises.some((f) => f.id === item.id)
+              ) {
+                next._v2_franchises = [...next._v2_franchises, item];
                 autoApplied.add(`${s.entityType}-${s.id}`);
               } else if (s.entityType === "location" && !next._v2_location) {
                 next._v2_location = item;
@@ -182,7 +201,7 @@ export function useToyForm(
 
           setSuggestions((prev) => {
             const next = [...prev];
-            json.suggestions.forEach((s: any) => {
+            json.suggestions.forEach((s: AISuggestionPayload) => {
               if (profile.forcedStudioName && s.entityType === "studio") return;
               if (autoApplied.has(`${s.entityType}-${s.id}`)) return;
               if (rejectedSuggestions.has(`${s.entityType}-${s.id}`)) return;
@@ -190,7 +209,8 @@ export function useToyForm(
               const isSelected =
                 (s.entityType === "category" && form._v2_category?.id === s.id) ||
                 (s.entityType === "studio" && form._v2_studio?.id === s.id) ||
-                (s.entityType === "franchise" && form._v2_franchise?.id === s.id) ||
+                (s.entityType === "franchise" &&
+                  form._v2_franchises.some((f) => f.id === s.id)) ||
                 (s.entityType === "location" && form._v2_location?.id === s.id) ||
                 (s.entityType === "character" && form._v2_characters.some((c) => c.id === s.id));
               if (isSelected) return;
@@ -200,7 +220,7 @@ export function useToyForm(
               );
               const entry: Suggestion = {
                 entityType: s.entityType,
-                item: { id: s.id, name: s.name, slug: s.slug },
+                item: { id: s.id, name: s.name, slug: s.slug || "" },
                 confidence: s.confidence,
                 source: "ai",
               };
@@ -264,7 +284,9 @@ export function useToyForm(
         updateField("_v2_category", item);
         break;
       case "franchise":
-        updateField("_v2_franchise", item);
+        if (!form._v2_franchises.some((f) => f.id === item.id)) {
+          updateField("_v2_franchises", [...form._v2_franchises, item]);
+        }
         break;
       case "studio":
         updateField("_v2_studio", item);

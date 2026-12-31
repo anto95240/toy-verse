@@ -10,6 +10,7 @@ export type Theme = {
   user_id: string
   profile_id: string | null
   created_at: string
+  toys_count?: number
 }
 
 // -----------------------------------------------------------------------------
@@ -120,6 +121,8 @@ export type Franchise = ReferentialEntity & {
   description: string | null
   parent_franchise_id: string | null
   aliases: string[]
+  accent_color?: string | null
+  image_url?: string | null
   created_at: string
 }
 

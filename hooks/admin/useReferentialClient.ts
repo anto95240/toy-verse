@@ -14,6 +14,10 @@ export type BaseEntity = {
   active: boolean;
   aliases?: string[];
   description?: string | null;
+  parent_id?: string | null;
+  parent_studio_id?: string | null;
+  parent_franchise_id?: string | null;
+  parent_location_id?: string | null;
   children?: BaseEntity[];
 };
 

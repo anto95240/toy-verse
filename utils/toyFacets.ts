@@ -60,7 +60,8 @@ type Dim =
   | "soon"
   | "year"
   | "occasion"
-  | "giftYear";
+  | "giftYear"
+  | "withoutUniverse";
 
 const DIMS: Dim[] = [
   "categories",
@@ -73,6 +74,7 @@ const DIMS: Dim[] = [
   "year",
   "occasion",
   "giftYear",
+  "withoutUniverse",
 ];
 
 function predicates(toy: Toy, filters: Filters): Record<Dim, boolean> {
@@ -105,6 +107,9 @@ function predicates(toy: Toy, filters: Filters): Record<Dim, boolean> {
       (isGiftOccasion(toy.gift_occasion) && toy.gift_occasion === filters.giftOccasion),
     giftYear:
       !filters.giftYear || formatReleaseYear(toy.gift_year) === filters.giftYear,
+    withoutUniverse:
+      !filters.withoutUniverse ||
+      (toy.franchise_ids?.filter(Boolean).length ?? 0) === 0,
   };
 }
 

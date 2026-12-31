@@ -42,9 +42,16 @@ export const ThemeCard = ({
 
     {/* Content section */}
     <div className="flex flex-1 items-center justify-between w-full gap-2">
-      <h3 className="font-title font-semibold text-base sm:text-lg truncate flex-1 text-foreground line-clamp-2">
-        {theme.name}
-      </h3>
+      <div className="flex items-center gap-2 min-w-0 flex-1">
+        <h3 className="font-title font-semibold text-base sm:text-lg truncate text-foreground">
+          {theme.name}
+        </h3>
+        {typeof theme.toys_count === "number" && (
+          <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-primary/10 text-primary border border-primary/20 shrink-0">
+            {theme.toys_count}
+          </span>
+        )}
+      </div>
       <div className="flex gap-1.5 shrink-0 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-300">
         <button
           onClick={onEdit}

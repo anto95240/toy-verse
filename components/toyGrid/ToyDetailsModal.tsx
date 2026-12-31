@@ -8,7 +8,9 @@ import Modal from "@/components/ui/Modal";
 import type { Toy } from "@/types/theme";
 import type { QuickToggleField } from "@/hooks/toys/useQuickToyUpdate";
 import { buildExploreUrl } from "@/utils/toyExplore";
+import { createSlug } from "@/utils/slugUtils";
 import {
+  applyManufacturerProfile,
   getThemeProfile,
   getFieldLabel,
   themeHasOccasionYear,
@@ -42,7 +44,8 @@ interface ToyDetailsModalProps {
 }
 
 function resolveProfile(themeName?: string | null): ThemeProfile {
-  return getThemeProfile(themeName || "");
+  const name = themeName || "";
+  return applyManufacturerProfile(getThemeProfile(name), name);
 }
 
 /**
@@ -56,14 +59,19 @@ function buildRows(toy: any, profile: ThemeProfile, themeName: string): { primar
   const catItem = v2?.category_ids?.[0];
   const subItem = v2?.category_ids?.[1];
   const stuItem = v2?.studio_ids?.[0];
-  const fraItem = v2?.franchise_ids?.[0];
+  const fraItems = (v2?.franchise_ids ?? []).filter(
+    (f: { id?: string; name?: string; slug?: string }) => f?.name
+  );
   const charItems = (v2?.character_ids ?? []).filter((c: { id?: string; name?: string }) => c?.name);
   const locItem = v2?.location_ids?.[0];
 
   const category = catItem?.name || toy.categorie || null;
   const subcategory = subItem?.name || null;
   const studio = stuItem?.name || toy.studio || null;
-  const franchise = fraItem?.name || null;
+  const franchises = fraItems.map((f: { name: string }) => f.name);
+  const series = toy.custom_fields_values?.series
+    ? String(toy.custom_fields_values.series).trim() || null
+    : null;
   const characters = charItems.map((c: { name: string }) => c.name);
   const location = locItem?.name || null;
 
@@ -71,7 +79,14 @@ function buildRows(toy: any, profile: ThemeProfile, themeName: string): { primar
     ...(category ? { category: [{ text: category, href: buildExploreUrl("category", catItem?.id || category, category) }] } : {}),
     ...(subcategory ? { subcategory: [{ text: subcategory, href: buildExploreUrl("category", subItem?.id || subcategory, subcategory) }] } : {}),
     ...(studio ? { studio: [{ text: studio, href: buildExploreUrl("studio", stuItem?.id || studio, studio) }] } : {}),
-    ...(franchise ? { franchise: [{ text: franchise, href: buildExploreUrl("franchise", fraItem?.id || franchise, franchise) }] } : {}),
+    ...(fraItems.length > 0
+      ? {
+          franchise: fraItems.map((f: { id?: string; name: string; slug?: string }) => ({
+            text: f.name,
+            href: `/univers/${f.slug || createSlug(f.name)}`,
+          })),
+        }
+      : {}),
     ...(charItems.length > 0
       ? {
           characters: charItems.map((c: { id?: string; name: string }) => ({
@@ -91,7 +106,8 @@ function buildRows(toy: any, profile: ThemeProfile, themeName: string): { primar
     category,
     subcategory,
     studio,
-    franchise,
+    franchise: franchises.length > 0 ? franchises.join(", ") : null,
+    series,
     characters: characters.length > 0 ? characters.join(", ") : null,
     location,
     numero: toy.numero ? String(toy.numero) : toy.metadata?.numero ? String(toy.metadata.numero) : null,
@@ -115,6 +131,7 @@ function buildRows(toy: any, profile: ThemeProfile, themeName: string): { primar
     subcategory: "Sous-catégorie",
     studio: "Studio",
     franchise: "Franchise",
+    series: "Film / Série",
     characters: "Personnage(s)",
     location: "Lieu d'achat",
     numero: "Numéro",
@@ -152,6 +169,7 @@ function buildRows(toy: any, profile: ThemeProfile, themeName: string): { primar
     "subcategory",
     "studio",
     "franchise",
+    "series",
     "characters",
     "location",
     "numero",
@@ -264,7 +282,7 @@ export function ToyDetailsModal({
     const raw = toy.custom_fields || toy.custom_fields_values;
     if (!raw || typeof raw !== "object") return [];
     return Object.entries(raw)
-      .filter(([, v]) => v !== null && v !== undefined && v !== "")
+      .filter(([key, v]) => key !== "series" && v !== null && v !== undefined && v !== "")
       .map(([key, val]) => {
         const label = toy.customFieldsDef?.find((f: { id: string; label: string }) => f.id === key)?.label || key;
         return { label, value: String(val) };

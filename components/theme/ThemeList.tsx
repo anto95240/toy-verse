@@ -19,12 +19,14 @@ interface ThemesListProps {
   initialThemes: Theme[];
   userId: string;
   onThemeClick?: (theme: Theme) => void;
+  filterQuery?: string;
 }
 
 export default function ThemesList({
   initialThemes,
   userId,
   onThemeClick,
+  filterQuery = "",
 }: ThemesListProps) {
   const router = useRouter();
   const supabase = getSupabaseClient();
@@ -134,6 +136,12 @@ export default function ThemesList({
   const handleClick = (t: Theme) =>
     onThemeClick ? onThemeClick(t) : router.push(`/${t.slug}`);
 
+  const visibleThemes = React.useMemo(() => {
+    const q = filterQuery.trim().toLowerCase();
+    if (!q) return themes;
+    return themes.filter((t) => t.name.toLowerCase().includes(q));
+  }, [themes, filterQuery]);
+
   return (
     <>
       {themes.length === 0 ? (
@@ -146,9 +154,15 @@ export default function ThemesList({
             Créer votre premier thème
           </button>
         </div>
+      ) : visibleThemes.length === 0 ? (
+        <div className="text-center py-10 bg-card/60 border border-dashed border-border rounded-2xl">
+          <p className="text-sm text-muted-foreground">
+            Aucun thème ne correspond à &laquo; {filterQuery} &raquo;.
+          </p>
+        </div>
       ) : (
         <ul className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 sm:gap-8 pb-20 xl:pb-0">
-          {themes.map((theme) => (
+          {visibleThemes.map((theme) => (
             <ThemeCard
               key={theme.id}
               theme={theme}

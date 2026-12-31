@@ -7,6 +7,7 @@ import "@fortawesome/fontawesome-svg-core/styles.css";
 import BottomNav from "@/components/layout/BottomNav";
 import { ToastProvider } from "@/context/ToastContext";
 import { FabProvider } from "@/context/FabContext";
+import { ScannerProvider } from "@/context/ScannerContext";
 
 config.autoAddCss = false;
 
@@ -51,7 +52,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="fr" data-theme="dark" className={`${Lato.variable} ${MontserratAlternates.variable}`} suppressHydrationWarning>
+    <html lang="fr" data-theme="dark" data-scroll-behavior="smooth" className={`${Lato.variable} ${MontserratAlternates.variable}`} suppressHydrationWarning>
       <body 
         className={`${Lato.className} ${MontserratAlternates.className}`}
         suppressHydrationWarning={true}
@@ -59,12 +60,13 @@ export default function RootLayout({
         <Analytics />
         <ToastProvider>
           <FabProvider>
-            
-            <div className="pb-20 xl:pb-0 min-h-screen">
-              {children}
-            </div>
-            
-            <BottomNav />
+            <ScannerProvider>
+              <div className="pb-20 xl:pb-0 min-h-screen">
+                {children}
+              </div>
+
+              <BottomNav />
+            </ScannerProvider>
           </FabProvider>
         </ToastProvider>
       </body>

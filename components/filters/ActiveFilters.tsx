@@ -12,6 +12,7 @@ interface FiltersState {
   giftYear?: string;
   isExposed: boolean | null;
   isSoon: boolean | null;
+  withoutUniverse?: boolean;
 }
 
 interface ActiveFiltersProps {
@@ -28,6 +29,7 @@ interface ActiveFiltersProps {
     setGiftYear?: (v: string) => void;
     setExposed: (v: boolean | null) => void;
     setSoon: (v: boolean | null) => void;
+    setWithoutUniverse?: (v: boolean) => void;
   };
 }
 
@@ -123,6 +125,12 @@ export const ActiveFilters = ({
           <Chip
             label={filters.isSoon ? "Prochainement" : "Disponible"}
             onRemove={() => actions.setSoon(null)}
+          />
+        )}
+        {filters.withoutUniverse && (
+          <Chip
+            label="Sans univers"
+            onRemove={() => actions.setWithoutUniverse?.(false)}
           />
         )}
       </div>

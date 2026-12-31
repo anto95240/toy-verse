@@ -15,7 +15,13 @@ import StatsSection from "./sections/StatsSection";
 import PasswordSection from "./sections/PasswordSection";
 import DangerZone from "./sections/DangerZone";
 
-export default function ProfileSettings({ user }: { user: User }) {
+export default function ProfileSettings({
+  user,
+  onStatsSaved,
+}: {
+  user: User;
+  onStatsSaved?: () => void;
+}) {
   // Le hook gère toute la logique de données (sauf DangerZone qui a la sienne)
   const profileLogic = useProfileLogic(user);
 
@@ -62,6 +68,7 @@ export default function ProfileSettings({ user }: { user: User }) {
               const saved = await profileLogic.saveStats();
               if (!saved) return;
               setExpanded(null);
+              onStatsSaved?.();
               window.setTimeout(() => {
                 document.getElementById("apercu-stats")?.scrollIntoView({
                   behavior: "smooth",

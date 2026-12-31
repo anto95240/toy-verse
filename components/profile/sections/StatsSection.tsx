@@ -7,6 +7,9 @@ import SectionWrapper from "./SectionWrapper";
 
 const AVAILABLE_STATS = [
   { id: "total_collection", label: "Total Collection" },
+  { id: "themes_count", label: "Nombre de Thèmes" },
+  { id: "franchises_count", label: "Franchises / Univers" },
+  { id: "studios_count", label: "Studios / Fabricants" },
   { id: "total_pieces", label: "Total Pièces" },
   { id: "top_theme", label: "Thème Favori" },
   { id: "last_toy", label: "Dernier Ajout" },
@@ -16,6 +19,7 @@ const AVAILABLE_STATS = [
   { id: "recent_additions", label: "Acquis cette année" },
   { id: "exposed_count", label: "Jouets Exposés" },
   { id: "wishlist_count", label: "Wishlist" },
+  { id: "completeness_rate", label: "Complétude des fiches" },
 ];
 
 interface StatsSectionProps {

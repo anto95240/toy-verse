@@ -2,6 +2,14 @@ import { useState, useEffect, useRef, useCallback } from "react";
 import { getSupabaseClient } from "@/lib/supabase/client";
 import type { Toy } from "@/types/theme";
 
+export interface UniverseSearchHit {
+  id: string;
+  name: string;
+  slug: string;
+  count: number;
+  accentColor: string;
+}
+
 type ToyWithTheme = Toy & { theme_name: string };
 type SupabaseToyResponse = Toy & { themes: { name: string } | null };
 
@@ -16,6 +24,7 @@ interface SearchHistory {
 export function useSearchWithHistory(onResults: (results: ToyWithTheme[]) => void) {
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState<ToyWithTheme[]>([]);
+  const [universeMatches, setUniverseMatches] = useState<UniverseSearchHit[]>([]);
   const [searchHistory, setSearchHistory] = useState<SearchHistory[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
@@ -71,6 +80,7 @@ export function useSearchWithHistory(onResults: (results: ToyWithTheme[]) => voi
       // Si query est vide, afficher l'historique
       if (trimmedQuery.length === 0) {
         setSuggestions([]);
+        setUniverseMatches([]);
         setShowHistory(true);
         setShowDropdown(false);
         stableOnResults([]);
@@ -80,6 +90,7 @@ export function useSearchWithHistory(onResults: (results: ToyWithTheme[]) => voi
       // Si query est trop court, ne pas chercher mais montrer historique
       if (trimmedQuery.length < 2) {
         setSuggestions([]);
+        setUniverseMatches([]);
         setShowHistory(false); // Cache l'historique quand on tape
         setShowDropdown(false);
         return;
@@ -93,18 +104,32 @@ export function useSearchWithHistory(onResults: (results: ToyWithTheme[]) => voi
       setShowHistory(false); // Cache l'historique pendant la recherche
       try {
         const safeQuery = trimmedQuery.replace(/[%_\\,]/g, " ").replace(/\s+/g, " ").trim();
-        const { data, error } = await supabase
-          .from("toys")
-          .select("id, nom, numero, photo_url, release_date, categorie, theme_id, themes(name)")
-          .or(
-            `nom.ilike.%${safeQuery}%,categorie.ilike.%${safeQuery}%,numero.ilike.%${safeQuery}%`
-          )
-          .limit(8);
+        const [toysResponse, universesResponse] = await Promise.all([
+          supabase
+            .from("toys")
+            .select("id, nom, numero, photo_url, release_date, categorie, theme_id, themes(name)")
+            .or(
+              `nom.ilike.%${safeQuery}%,categorie.ilike.%${safeQuery}%,numero.ilike.%${safeQuery}%`
+            )
+            .limit(8),
+          fetch(`/api/referential/explore-search?q=${encodeURIComponent(trimmedQuery)}`, {
+            signal,
+          })
+            .then((r) => (r.ok ? r.json() : { universes: [] }))
+            .catch(() => ({ universes: [] })),
+        ]);
+
+        const { data, error } = toysResponse;
 
         // Si la requête a été annulée, ne pas mettre à jour l'état
         if (signal.aborted) {
           return;
         }
+
+        const nextUniverses = Array.isArray(universesResponse?.universes)
+          ? (universesResponse.universes as UniverseSearchHit[])
+          : [];
+        setUniverseMatches(nextUniverses);
 
         if (error) {
           console.error("Supabase search error:", error);
@@ -124,7 +149,7 @@ export function useSearchWithHistory(onResults: (results: ToyWithTheme[]) => voi
           setShowDropdown(true);
         } else {
           setSuggestions([]);
-          setShowDropdown(true); // Ouvrir le dropdown pour montrer "Aucun résultat"
+          setShowDropdown(true); // Ouvrir le dropdown pour montrer univers ou "Aucun résultat"
         }
       } catch (err) {
         // Ignorer les erreurs d'annulation
@@ -132,6 +157,7 @@ export function useSearchWithHistory(onResults: (results: ToyWithTheme[]) => voi
           console.error("Search error:", err);
         }
         setSuggestions([]);
+        setUniverseMatches([]);
         if (!signal.aborted) {
           setShowDropdown(true);
         }
@@ -239,6 +265,7 @@ export function useSearchWithHistory(onResults: (results: ToyWithTheme[]) => voi
   const clear = useCallback(() => {
     setQuery("");
     setSuggestions([]);
+    setUniverseMatches([]);
     setShowHistory(false);
     setShowDropdown(false);
     stableOnResults([]);
@@ -310,6 +337,7 @@ export function useSearchWithHistory(onResults: (results: ToyWithTheme[]) => voi
     setQuery,
     suggestions,
     setSuggestions,
+    universeMatches,
     isLoading,
     showDropdown,
     setShowDropdown,
