@@ -1,18 +1,18 @@
-# 🧸 Jouetopia - Gestionnaire de Collection de Jouets
+# Jouetopia - Gestionnaire de Collection de Jouets
 
 Une application web moderne pour gérer et organiser votre collection de jouets avec Supabase et Next.js.
 
-## ✨ Fonctionnalités
+## Fonctionnalités
 
-- 🔐 **Authentification sécurisée** avec Supabase Auth
-- 🎨 **Gestion de thèmes** (Lego, Playmobil, etc.)
-- 🧸 **Catalogue de jouets** avec photos et détails
-- 🔍 **Recherche avancée** et filtres intelligents
-- 📱 **PWA** - Installable sur mobile et desktop
-- 🎯 **Interface responsive** et moderne
-- ☁️ **Stockage cloud** des images avec Supabase Storage
+- **Authentification sécurisée** avec Supabase Auth
+- **Gestion de thèmes** (Lego, Playmobil, etc.)
+- **Catalogue de jouets** avec photos et détails
+- **Recherche avancée** et filtres intelligents
+- **PWA** - Installable sur mobile et desktop
+- **Interface responsive** et moderne
+- **Stockage cloud** des images avec Supabase Storage
 
-## 🚀 Démarrage rapide
+## Démarrage rapide
 
 ### Prérequis
 
@@ -49,7 +49,7 @@ cp .env.example .env.local
 npm run dev
 ```
 
-## 📄 Licence
+## Licence
 
 Ce projet est sous licence MIT. Voir le fichier [LICENSE](LICENSE) pour plus de détails.
 
