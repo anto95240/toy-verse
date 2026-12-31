@@ -7,6 +7,7 @@ export type CallGeminiOptions = {
   maxOutputTokens?: number;
   timeoutMs?: number;
   preferFastModel?: boolean;
+  extraImages?: Array<{ label: string; dataUrl: string }>;
 };
 
 export type GeminiErrorCode =
@@ -67,16 +68,29 @@ export async function callGeminiDetailed(
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const parts: any[] = [{ text: prompt }];
 
-  if (imageBase64) {
-    const mimeMatch = imageBase64.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
+  const pushImagePart = (dataUrl: string) => {
+    const mimeMatch = dataUrl.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,/);
     const mimeType = mimeMatch?.[1] || "image/jpeg";
-    const base64Data = imageBase64.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "");
+    const base64Data = dataUrl.replace(/^data:image\/[a-zA-Z0-9.+-]+;base64,/, "");
     parts.push({
       inline_data: {
         mime_type: mimeType,
         data: base64Data,
       },
     });
+  };
+
+  if (imageBase64) {
+    if (options?.extraImages?.length) {
+      parts.push({ text: "[IMAGE 0 — JOUET SCANNÉ PAR L'UTILISATEUR]" });
+    }
+    pushImagePart(imageBase64);
+  }
+
+  for (const extra of options?.extraImages ?? []) {
+    if (!extra.dataUrl) continue;
+    parts.push({ text: extra.label });
+    pushImagePart(extra.dataUrl);
   }
 
   const payload = {

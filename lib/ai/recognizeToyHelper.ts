@@ -5,11 +5,16 @@ export interface CatalogEntry {
   nom: string;
   theme: string;
   categorie: string | null;
+  categories?: string[];
   studio: string | null;
   franchise: string | null;
   characters: string[];
   numero: string | null;
+  taille: string | null;
+  nb_pieces: number | null;
   release_date: number | null;
+  custom_details: string | null;
+  photo_url?: string | null;
 }
 
 export interface RecognitionIdentified {
@@ -20,6 +25,10 @@ export interface RecognitionIdentified {
   studio_name: string | null;
   franchise_name: string | null;
   character_names: string[];
+  primary_colors?: string[];
+  size_category?: "mini" | "standard" | "grand" | "geante" | null;
+  edition_variant?: string | null;
+  distinctive_features?: string[];
   numero: string | null;
   release_date: number | null;
   nb_pieces: number | null;
@@ -71,10 +80,15 @@ export function scoreCatalogCandidate(
       entry.nom,
       entry.theme,
       entry.categorie,
+      ...(entry.categories ?? []),
       entry.studio,
       entry.franchise,
       ...entry.characters,
       entry.numero,
+      entry.taille,
+      entry.nb_pieces ? `${entry.nb_pieces}` : null,
+      entry.release_date ? `${entry.release_date}` : null,
+      entry.custom_details,
     ]
       .filter(Boolean)
       .join(" ")
@@ -92,8 +106,14 @@ export function scoreCatalogCandidate(
     const cNorm = norm(ch);
     if (cNorm && entryText.includes(cNorm)) score += 15;
   }
-  for (const kw of keywords) {
-    if (entryText.includes(kw)) score += 8;
+  for (const kw of [
+    ...keywords,
+    ...(identified.primary_colors ?? []).map(norm),
+    ...(identified.distinctive_features ?? []).map(norm),
+    norm(identified.edition_variant),
+    norm(identified.taille),
+  ].filter((v) => v.length >= 2)) {
+    if (entryText.includes(kw)) score += 7;
   }
 
   return score;
@@ -141,6 +161,22 @@ function normalizeModelNumber(value: string | null | undefined): string {
   return norm(value).replace(/^(n[°o]?|no\.?|#|set|ref\.?)\s*/i, "").replace(/[^a-z0-9]/g, "");
 }
 
+function extractCmSize(value: string | null | undefined): number | null {
+  const t = norm(value).replace(",", ".");
+  if (!t) return null;
+  const cmMatch = t.match(/(\d+(?:\.\d+)?)\s*cm\b/);
+  if (cmMatch) {
+    const n = Number(cmMatch[1]);
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  const mmMatch = t.match(/(\d+(?:\.\d+)?)\s*mm\b/);
+  if (mmMatch) {
+    const n = Number(mmMatch[1]) / 10;
+    return Number.isFinite(n) && n > 0 ? n : null;
+  }
+  return null;
+}
+
 export function isIdentifiedCompatibleWithToy(
   identified: RecognitionIdentified,
   candidate: {
@@ -148,13 +184,22 @@ export function isIdentifiedCompatibleWithToy(
     nom: string;
     studio?: string | null;
     categorie?: string | null;
+    categories?: string[];
     numero?: string | null;
+    taille?: string | null;
+    nb_pieces?: number | null;
+    custom_details?: string | null;
   }
 ): boolean {
   const idFamily =
     detectFormatFamily(identified.theme_name) ??
     detectFormatFamily(
-      [identified.studio_name, identified.category_name, identified.nom]
+      [
+        identified.edition_variant,
+        identified.studio_name,
+        identified.category_name,
+        identified.nom,
+      ]
         .filter(Boolean)
         .join(" ")
     );
@@ -162,7 +207,13 @@ export function isIdentifiedCompatibleWithToy(
   const toyFamily =
     detectFormatFamily(candidate.themeName) ??
     detectFormatFamily(
-      [candidate.studio, candidate.categorie, candidate.nom]
+      [
+        candidate.studio,
+        candidate.categorie,
+        ...(candidate.categories ?? []),
+        candidate.custom_details,
+        candidate.nom,
+      ]
         .filter(Boolean)
         .join(" ")
     );
@@ -175,6 +226,29 @@ export function isIdentifiedCompatibleWithToy(
   const candNum = normalizeModelNumber(candidate.numero);
   if (idNum.length >= 2 && candNum.length >= 2 && idNum !== candNum) {
     return false;
+  }
+
+  const idCm = extractCmSize(identified.taille);
+  const candCm = extractCmSize(candidate.taille);
+  if (idCm && candCm) {
+    const ratio = Math.max(idCm, candCm) / Math.min(idCm, candCm);
+    const diff = Math.abs(idCm - candCm);
+    if (ratio >= 1.9 && diff >= 7) {
+      return false;
+    }
+  }
+
+  if (
+    typeof identified.nb_pieces === "number" &&
+    identified.nb_pieces > 0 &&
+    typeof candidate.nb_pieces === "number" &&
+    candidate.nb_pieces > 0
+  ) {
+    const maxP = Math.max(identified.nb_pieces, candidate.nb_pieces);
+    const minP = Math.min(identified.nb_pieces, candidate.nb_pieces);
+    if (maxP - minP > 120 && maxP / minP >= 1.8) {
+      return false;
+    }
   }
 
   return true;
@@ -222,20 +296,27 @@ export function pickSuggestedThemeId(
 export function buildCompactCatalogText(entries: CatalogEntry[]): string {
   if (entries.length === 0) return "(Collection vide)";
   return entries
-    .map((c) =>
-      [
+    .map((c) => {
+      const cats = c.categories?.length
+        ? c.categories.join("/")
+        : c.categorie || "";
+      return [
         c.id,
         c.nom,
         c.theme,
-        c.categorie || "",
+        cats,
         c.franchise || "",
         c.studio || "",
         c.numero || "",
+        c.taille || "",
+        c.nb_pieces ? `${c.nb_pieces}p` : "",
+        c.release_date ? `${c.release_date}` : "",
         c.characters.join("/"),
+        c.custom_details || "",
       ]
         .join("|")
-        .replace(/\|+$/, "")
-    )
+        .replace(/\|+$/, "");
+    })
     .join("\n");
 }
 
