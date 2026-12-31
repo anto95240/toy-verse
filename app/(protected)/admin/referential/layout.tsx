@@ -11,6 +11,7 @@ import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { redirect } from "next/navigation";
 
 const NAV_ITEMS = [
+  { href: "/admin/referential/organize",  label: "Organiser",   icon: "🧭",  description: "Univers, Franchises & Films" },
   { href: "/admin/referential/category",  label: "Catégories",  icon: "🏷️",  description: "Arborescence des catégories" },
   { href: "/admin/referential/studio",    label: "Studios",     icon: "🏢",  description: "Studios de production" },
   { href: "/admin/referential/franchise", label: "Franchises",  icon: "🎬",  description: "Univers et franchises" },

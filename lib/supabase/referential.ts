@@ -24,14 +24,16 @@ import type {
 // CATÉGORIES V2
 // =============================================================================
 
-/** Retourne toutes les catégories actives, ordonnées par level puis sort_order */
+/** Retourne toutes les catégories actives (ou toutes si includeInactive = true), ordonnées par level puis sort_order */
 export async function getCategoriesV2(
-  supabase: SupabaseClient
+  supabase: SupabaseClient,
+  includeInactive = false
 ): Promise<CategoryV2[]> {
-  const { data, error } = await supabase
+  let query = supabase
     .from("categories_v2")
-    .select("*")
-    .eq("active", true)
+    .select("*");
+  if (!includeInactive) query = query.eq("active", true);
+  const { data, error } = await query
     .order("level", { ascending: true })
     .order("sort_order", { ascending: true })
 
@@ -115,12 +117,13 @@ export function buildCategoryTree(categories: CategoryV2[]): CategoryV2[] {
 // STUDIOS
 // =============================================================================
 
-export async function getStudios(supabase: SupabaseClient): Promise<Studio[]> {
-  const { data, error } = await supabase
-    .from("studios")
-    .select("*")
-    .eq("active", true)
-    .order("name", { ascending: true })
+export async function getStudios(
+  supabase: SupabaseClient,
+  includeInactive = false
+): Promise<Studio[]> {
+  let query = supabase.from("studios").select("*");
+  if (!includeInactive) query = query.eq("active", true);
+  const { data, error } = await query.order("name", { ascending: true })
 
   if (error) throw new Error(`getStudios: ${error.message}`)
   return data ?? []
@@ -182,13 +185,12 @@ export async function listFranchiseLabels(
 }
 
 export async function getFranchises(
-  supabase: SupabaseClient
+  supabase: SupabaseClient,
+  includeInactive = false
 ): Promise<Franchise[]> {
-  const { data, error } = await supabase
-    .from("franchises")
-    .select("*")
-    .eq("active", true)
-    .order("name", { ascending: true })
+  let query = supabase.from("franchises").select("*");
+  if (!includeInactive) query = query.eq("active", true);
+  const { data, error } = await query.order("name", { ascending: true })
 
   if (error) throw new Error(`getFranchises: ${error.message}`)
   return data ?? []
@@ -199,13 +201,12 @@ export async function getFranchises(
 // =============================================================================
 
 export async function getCharacters(
-  supabase: SupabaseClient
+  supabase: SupabaseClient,
+  includeInactive = false
 ): Promise<Character[]> {
-  const { data, error } = await supabase
-    .from("characters")
-    .select("*")
-    .eq("active", true)
-    .order("name", { ascending: true })
+  let query = supabase.from("characters").select("*");
+  if (!includeInactive) query = query.eq("active", true);
+  const { data, error } = await query.order("name", { ascending: true })
 
   if (error) throw new Error(`getCharacters: ${error.message}`)
   return data ?? []
@@ -232,13 +233,12 @@ export async function getCharactersByFranchise(
 // =============================================================================
 
 export async function getLocations(
-  supabase: SupabaseClient
+  supabase: SupabaseClient,
+  includeInactive = false
 ): Promise<Location[]> {
-  const { data, error } = await supabase
-    .from("locations")
-    .select("*")
-    .eq("active", true)
-    .order("name", { ascending: true })
+  let query = supabase.from("locations").select("*");
+  if (!includeInactive) query = query.eq("active", true);
+  const { data, error } = await query.order("name", { ascending: true })
 
   if (error) throw new Error(`getLocations: ${error.message}`)
   return data ?? []

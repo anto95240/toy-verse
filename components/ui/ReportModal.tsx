@@ -54,8 +54,9 @@ export default function ReportModal({ isOpen, onClose }: { isOpen: boolean, onCl
             <textarea
               value={message}
               onChange={(e) => setMessage(e.target.value)}
-              placeholder="Décris le problème ou ton idée d'amélioration ici..."
-              className="w-full h-32 p-3 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary outline-none resize-none"
+              placeholder="Décris le problème ou ton idée d'amélioration ici...&#10;(Les sauts de ligne sont conservés dans le signalement)"
+              rows={5}
+              className="w-full min-h-[8rem] p-3 bg-background border border-border rounded-lg focus:ring-2 focus:ring-primary outline-none resize-y whitespace-pre-wrap"
               required
             />
             

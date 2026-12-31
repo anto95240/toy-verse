@@ -25,6 +25,7 @@ export function useToyFilters(
     handleReleaseYearChange,
     handleGiftOccasionChange,
     handleGiftYearChange,
+    handleWithoutUniverseChange,
     resetFilters,
   } = useFilterActions(initialFilters);
 
@@ -63,6 +64,7 @@ export function useToyFilters(
     handleReleaseYearChange,
     handleGiftOccasionChange,
     handleGiftYearChange,
+    handleWithoutUniverseChange,
     resetFilters,
   };
 }

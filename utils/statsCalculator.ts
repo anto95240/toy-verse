@@ -1,7 +1,27 @@
 import type { Toy, Theme } from "@/types/theme";
+import type { ThemeProfile } from "@/lib/themeProfile";
+import {
+  getMissingImportantFields,
+  resolveThemeProfileForCheck,
+} from "@/utils/toyCompleteness";
 
-export function calculateProfileStats(toys: Toy[], themes: Theme[]) {
+export type {
+  DetailedProfileStats,
+  FranchiseBreakdownRow,
+  RankedStatRow,
+  ReferentialLookupItem,
+  ThemeBreakdownRow,
+  YearlyStatRow,
+} from "./detailedStatsCalculator";
+export { calculateDetailedStats } from "./detailedStatsCalculator";
+
+export function calculateProfileStats(
+  toys: Toy[],
+  themes: Theme[],
+  customProfilesById?: Map<string, ThemeProfile>
+) {
   const themeMap = new Map(themes.map((t) => [t.id, t.name]));
+  const themeObjMap = new Map(themes.map((t) => [t.id, t]));
 
   const totalToys = toys.length;
   const wishlistCount = toys.filter((t) => t.is_soon).length;
@@ -19,7 +39,6 @@ export function calculateProfileStats(toys: Toy[], themes: Theme[]) {
           : t[key as keyof Toy];
 
       const val = String(rawVal || "");
-
       if (val && val !== "null") counts[val] = (counts[val] || 0) + 1;
     });
     const entry = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
@@ -46,6 +65,33 @@ export function calculateProfileStats(toys: Toy[], themes: Theme[]) {
     (t) => t.created_at && new Date(t.created_at).getFullYear() === currentYear
   ).length;
 
+  const distinctFranchises = new Set<string>();
+  const distinctStudios = new Set<string>();
+  let completeCount = 0;
+
+  for (const toy of toys) {
+    for (const fid of toy.franchise_ids ?? []) {
+      if (fid) distinctFranchises.add(fid);
+    }
+    if ((toy.studio_ids ?? []).length > 0) {
+      for (const sid of toy.studio_ids ?? []) {
+        if (sid) distinctStudios.add(sid);
+      }
+    } else if (toy.studio?.trim()) {
+      distinctStudios.add(toy.studio.trim().toLowerCase());
+    }
+    const th = themeObjMap.get(toy.theme_id);
+    const themeName = th?.name || "";
+    const profile = resolveThemeProfileForCheck(
+      themeName,
+      th?.profile_id,
+      customProfilesById
+    );
+    if (getMissingImportantFields(toy, themeName, profile).length === 0) {
+      completeCount += 1;
+    }
+  }
+
   return {
     totalToys,
     wishlistCount,
@@ -61,5 +107,10 @@ export function calculateProfileStats(toys: Toy[], themes: Theme[]) {
     },
     oldestYear,
     recentAdditions,
+    themesCount: themes.length,
+    franchisesCount: distinctFranchises.size,
+    studiosCount: distinctStudios.size,
+    completionRate:
+      totalToys > 0 ? Math.round((completeCount / totalToys) * 100) : 0,
   };
 }

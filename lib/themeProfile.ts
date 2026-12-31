@@ -18,6 +18,7 @@ export type FieldKey =
   | "nb_pieces"   // Nombre de pièces
   | "subcategory" // Sous-catégorie
   | "franchise"   // Franchise / univers
+  | "series"      // Film / Série / Sous-univers
   | "characters"  // Personnage(s)
   | "studio"      // Studio / fabricant / éditeur
   | "taille"      // Taille / dimensions
@@ -185,7 +186,7 @@ const PROFILES: Record<string, ThemeProfile> = {
     id: "lego",
     label: "Lego",
     primaryFields: ["numero", "nb_pieces", "subcategory", "franchise"],
-    detailsFirstFields: ["location"],
+    detailsFirstFields: ["series", "location"],
     hiddenFields: ["studio", "taille", "characters"],
     autoOpenDetails: false,
     forcedStudioName: "The LEGO Group",
@@ -194,12 +195,14 @@ const PROFILES: Record<string, ThemeProfile> = {
       numero: "Numéro de set",
       nb_pieces: "Nombre de pièces",
       subcategory: "Thème LEGO",
-      franchise: "Franchise",
+      franchise: "Univers / Franchise(s)",
+      series: "Film / Série / Sous-univers",
       location: "Lieu d'achat",
     },
     fieldPlaceholders: {
       subcategory: "Star Wars, Marvel, Icons, City, Technic…",
-      franchise: "Univers : Star Wars, Marvel, Harry Potter, DC…",
+      franchise: "Ex. Disney, Star Wars, Marvel, Harry Potter…",
+      series: "Ex. The Mandalorian, Avengers, Le Retour du Jedi…",
     },
     suggestedCategoryNames: ["Lego", "Construction"],
     suggestedSubcategoryNames: [
@@ -252,7 +255,7 @@ const PROFILES: Record<string, ThemeProfile> = {
   pop: {
     id: "pop",
     label: "Funko Pop",
-    primaryFields: ["numero", "characters", "franchise", "subcategory"],
+    primaryFields: ["numero", "characters", "franchise", "series", "subcategory"],
     detailsFirstFields: ["location"],
     hiddenFields: ["nb_pieces", "taille", "studio"],
     autoOpenDetails: false,
@@ -260,42 +263,46 @@ const PROFILES: Record<string, ThemeProfile> = {
     forcedStudioCandidates: ["Funko", "Funko Pop"],
     fieldLabels: {
       numero: "Numéro Funko (#)",
-      franchise: "Univers / Série",
+      franchise: "Univers / Franchise(s)",
+      series: "Film / Série / Sous-univers",
       characters: "Personnage représenté",
-      subcategory: "Sous-catégorie",
+      subcategory: "Format / Édition",
       location: "Lieu d'achat",
     },
     fieldPlaceholders: {
-      franchise: "Marvel, Star Wars, Disney…",
+      franchise: "Ex. Disney, Marvel, Star Wars…",
+      series: "Ex. Toy Story, Avengers, The Mandalorian…",
       characters: "Iron Man, Baby Yoda, Elsa…",
-      subcategory: "Herbivore, Carnivore, Transformers…",
+      subcategory: "Standard, Chase, Flocked, Deluxe…",
     },
     suggestedCategoryNames: ["Funko Pop", "Figurine à collectionner"],
-    hint: "Essentiels : numéro #, personnage et univers. Le fabricant Funko est enregistré automatiquement.",
+    hint: "Essentiels : numéro #, personnage, univers et film/série. Le fabricant Funko est enregistré automatiquement.",
   },
 
   // ── FIGURINE ────────────────────────────────────────────────────────────────
   figurine: {
     id: "figurine",
     label: "Figurine",
-    primaryFields: ["franchise", "characters", "subcategory"],
+    primaryFields: ["franchise", "series", "characters", "subcategory"],
     detailsFirstFields: ["studio", "location"],
     hiddenFields: ["numero", "nb_pieces", "taille"],
     autoOpenDetails: false,
     fieldLabels: {
-      subcategory: "Type de figurine",
-      franchise: "Univers / Franchise",
+      subcategory: "Format / Type",
+      franchise: "Univers / Franchise(s)",
+      series: "Film / Série / Sous-univers",
       characters: "Personnage(s)",
       studio: "Fabricant",
       location: "Lieu d'achat",
     },
     fieldPlaceholders: {
-      subcategory: "Articulée, Statique, Mini-figurine…",
-      franchise: "Marvel, Star Wars, Toy Story…",
-      studio: "Hasbro, Bandai, NECA…",
+      subcategory: "Articulée, Statique, Diorama, Mini-figurine…",
+      franchise: "Ex. Disney, Marvel, Star Wars, Toy Story…",
+      series: "Ex. Toy Story, Vice-Versa, Avengers…",
+      studio: "Hasbro, Bandai, Beast Kingdom, NECA…",
     },
     suggestedCategoryNames: ["Figurine", "Figurine articulée", "Figurine statique"],
-    hint: "Essentiels : franchise, personnage(s) et type.",
+    hint: "Essentiels : univers, film/série, personnage(s) et format.",
   },
 
   // ── AUTRE JOUET DE CONSTRUCTION ─────────────────────────────────────────────
@@ -426,7 +433,7 @@ const PROFILES: Record<string, ThemeProfile> = {
     label: "Souvenir / Voyage",
     primaryFields: ["subcategory", "location"],
     detailsFirstFields: [],
-    hiddenFields: ["numero", "nb_pieces", "studio", "franchise", "characters", "taille"],
+    hiddenFields: ["numero", "nb_pieces", "studio", "franchise", "series", "characters", "taille"],
     autoOpenDetails: false,
     fieldLabels: {
       location: "Lieu d'achat / provenance",
@@ -445,7 +452,7 @@ const PROFILES: Record<string, ThemeProfile> = {
     id: "default",
     label: "Par défaut",
     primaryFields: ["subcategory", "studio", "franchise"],
-    detailsFirstFields: ["numero", "nb_pieces", "characters", "taille", "location"],
+    detailsFirstFields: ["series", "numero", "nb_pieces", "characters", "taille", "location"],
     hiddenFields: [],
     autoOpenDetails: false,
     hint: "Renseignez d’abord la sous-catégorie, le studio et la franchise.",
@@ -552,6 +559,57 @@ function builtinProfileId(profile: ThemeProfile): string | null {
  * Pour LEGO, aligne aussi la liste des champs (thème LEGO + franchise).
  * S'applique aux profils codés en dur et à ceux chargés depuis la base.
  */
+function withSeriesField(profile: ThemeProfile, kind: string): ThemeProfile {
+  if (kind === "souvenir") return profile;
+  const alreadyPlaced =
+    profile.primaryFields.includes("series") ||
+    profile.detailsFirstFields.includes("series") ||
+    profile.hiddenFields.includes("series");
+
+  const nextFieldLabels = { ...profile.fieldLabels };
+  const nextPlaceholders = { ...profile.fieldPlaceholders };
+
+  if (kind === "figurine") {
+    const rawSubLabel = normalizeProfileLabel(nextFieldLabels.subcategory || "");
+    if (!rawSubLabel || rawSubLabel === "type de figurine") {
+      nextFieldLabels.subcategory = PROFILES.figurine.fieldLabels?.subcategory;
+      nextPlaceholders.subcategory = PROFILES.figurine.fieldPlaceholders?.subcategory;
+    }
+    if (!nextFieldLabels.series) {
+      nextFieldLabels.series = PROFILES.figurine.fieldLabels?.series;
+      nextPlaceholders.series = PROFILES.figurine.fieldPlaceholders?.series;
+    }
+  }
+
+  if (alreadyPlaced) {
+    return {
+      ...profile,
+      fieldLabels: nextFieldLabels,
+      fieldPlaceholders: nextPlaceholders,
+    };
+  }
+
+  if (kind === "figurine" || kind === "pop") {
+    const primaryFields = [...profile.primaryFields];
+    const fraIdx = primaryFields.indexOf("franchise");
+    if (fraIdx !== -1) primaryFields.splice(fraIdx + 1, 0, "series");
+    else primaryFields.push("series");
+    return {
+      ...profile,
+      primaryFields,
+      fieldLabels: nextFieldLabels,
+      fieldPlaceholders: nextPlaceholders,
+    };
+  }
+
+  return {
+    ...profile,
+    detailsFirstFields: ["series", ...profile.detailsFirstFields],
+    fieldLabels: nextFieldLabels,
+    fieldPlaceholders: nextPlaceholders,
+  };
+}
+
 export function applyManufacturerProfile(profile: ThemeProfile, themeName: string): ThemeProfile {
   const fromProfile = builtinProfileId(profile);
   const fromTheme = getThemeProfile(themeName || "").id;
@@ -569,42 +627,50 @@ export function applyManufacturerProfile(profile: ThemeProfile, themeName: strin
       !currentFranchiseLabel ||
       normalizeProfileLabel(currentFranchiseLabel) === "collection / serie";
 
-    return {
-      ...profile,
-      primaryFields,
-      detailsFirstFields,
-      hiddenFields,
-      fieldLabels: {
-        ...profile.fieldLabels,
-        franchise: isLegacyCollectionLabel
-          ? builtin.fieldLabels?.franchise || "Univers / Franchise"
-          : currentFranchiseLabel,
+    return withSeriesField(
+      {
+        ...profile,
+        primaryFields,
+        detailsFirstFields,
+        hiddenFields,
+        fieldLabels: {
+          ...profile.fieldLabels,
+          franchise: isLegacyCollectionLabel
+            ? builtin.fieldLabels?.franchise || "Univers / Franchise(s)"
+            : currentFranchiseLabel,
+        },
+        fieldPlaceholders: {
+          ...profile.fieldPlaceholders,
+          franchise: profile.fieldPlaceholders?.franchise || builtin.fieldPlaceholders?.franchise,
+        },
       },
-      fieldPlaceholders: {
-        ...profile.fieldPlaceholders,
-        franchise: profile.fieldPlaceholders?.franchise || builtin.fieldPlaceholders?.franchise,
-      },
-    };
+      kind
+    );
   }
 
-  if (!MANUFACTURER_PROFILE_IDS.has(kind)) return profile;
+  if (!MANUFACTURER_PROFILE_IDS.has(kind)) {
+    return withSeriesField(profile, kind);
+  }
 
   const builtin = PROFILES[kind];
   const withoutStudio = (fields: FieldKey[]) => fields.filter((field) => field !== "studio");
 
   if (kind === "lego") {
-    return {
-      ...profile,
-      primaryFields: builtin.primaryFields,
-      detailsFirstFields: builtin.detailsFirstFields,
-      hiddenFields: builtin.hiddenFields,
-      fieldLabels: { ...profile.fieldLabels, ...builtin.fieldLabels },
-      fieldPlaceholders: { ...profile.fieldPlaceholders, ...builtin.fieldPlaceholders },
-      hint: builtin.hint,
-      forcedStudioName: builtin.forcedStudioName,
-      forcedStudioCandidates: builtin.forcedStudioCandidates,
-      suggestedSubcategoryNames: builtin.suggestedSubcategoryNames,
-    };
+    return withSeriesField(
+      {
+        ...profile,
+        primaryFields: builtin.primaryFields,
+        detailsFirstFields: builtin.detailsFirstFields,
+        hiddenFields: builtin.hiddenFields,
+        fieldLabels: { ...profile.fieldLabels, ...builtin.fieldLabels },
+        fieldPlaceholders: { ...profile.fieldPlaceholders, ...builtin.fieldPlaceholders },
+        hint: builtin.hint,
+        forcedStudioName: builtin.forcedStudioName,
+        forcedStudioCandidates: builtin.forcedStudioCandidates,
+        suggestedSubcategoryNames: builtin.suggestedSubcategoryNames,
+      },
+      kind
+    );
   }
 
   const hiddenFields = profile.hiddenFields.filter((field) => field !== "studio");
@@ -613,32 +679,38 @@ export function applyManufacturerProfile(profile: ThemeProfile, themeName: strin
     const withoutSubcategoryHidden = hiddenFields.filter((field) => field !== "subcategory");
     const primaryFields = withoutStudio(profile.primaryFields);
     if (!primaryFields.includes("subcategory")) primaryFields.push("subcategory");
-    return {
-      ...profile,
-      primaryFields,
-      detailsFirstFields,
-      hiddenFields: Array.from(new Set<FieldKey>([...withoutSubcategoryHidden, "studio"])),
-      fieldLabels: {
-        ...profile.fieldLabels,
-        subcategory: profile.fieldLabels?.subcategory || builtin.fieldLabels?.subcategory || "Sous-catégorie",
+    return withSeriesField(
+      {
+        ...profile,
+        primaryFields,
+        detailsFirstFields,
+        hiddenFields: Array.from(new Set<FieldKey>([...withoutSubcategoryHidden, "studio"])),
+        fieldLabels: {
+          ...profile.fieldLabels,
+          subcategory: profile.fieldLabels?.subcategory || builtin.fieldLabels?.subcategory || "Format / Édition",
+        },
+        fieldPlaceholders: {
+          ...profile.fieldPlaceholders,
+          subcategory: profile.fieldPlaceholders?.subcategory || builtin.fieldPlaceholders?.subcategory,
+        },
+        forcedStudioName: builtin.forcedStudioName,
+        forcedStudioCandidates: builtin.forcedStudioCandidates,
       },
-      fieldPlaceholders: {
-        ...profile.fieldPlaceholders,
-        subcategory: profile.fieldPlaceholders?.subcategory || builtin.fieldPlaceholders?.subcategory,
-      },
-      forcedStudioName: builtin.forcedStudioName,
-      forcedStudioCandidates: builtin.forcedStudioCandidates,
-    };
+      kind
+    );
   }
 
-  return {
-    ...profile,
-    primaryFields: withoutStudio(profile.primaryFields),
-    detailsFirstFields,
-    hiddenFields: Array.from(new Set<FieldKey>([...hiddenFields, "studio"])),
-    forcedStudioName: builtin.forcedStudioName,
-    forcedStudioCandidates: builtin.forcedStudioCandidates,
-  };
+  return withSeriesField(
+    {
+      ...profile,
+      primaryFields: withoutStudio(profile.primaryFields),
+      detailsFirstFields,
+      hiddenFields: Array.from(new Set<FieldKey>([...hiddenFields, "studio"])),
+      forcedStudioName: builtin.forcedStudioName,
+      forcedStudioCandidates: builtin.forcedStudioCandidates,
+    },
+    kind
+  );
 }
 
 /**

@@ -8,8 +8,9 @@ import type { ThemeProfileDB, ThemeProfileInput } from "@/app/actions/themeProfi
 export const ALL_FIELDS: { key: string; label: string; description: string }[] = [
   { key: "numero",     label: "Numéro",          description: "Numéro de set, référence, code produit" },
   { key: "nb_pieces",  label: "Nb. de pièces",   description: "Nombre de pièces / éléments" },
-  { key: "subcategory",label: "Sous-catégorie",   description: "Gamme, type, collection" },
-  { key: "franchise",  label: "Franchise",        description: "Univers, saga (ex : Star Wars)" },
+  { key: "subcategory",label: "Sous-catégorie",   description: "Format, gamme, type (ex : Articulée)" },
+  { key: "franchise",  label: "Franchise",        description: "Univers, saga (ex : Disney, Star Wars)" },
+  { key: "series",     label: "Film / Série",     description: "Film, série ou sous-univers (ex : Toy Story)" },
   { key: "characters", label: "Personnages",       description: "Personnages représentés" },
   { key: "studio",     label: "Studio / Marque",  description: "Fabricant, éditeur, studio" },
   { key: "taille",     label: "Taille",            description: "Dimensions ou échelle" },

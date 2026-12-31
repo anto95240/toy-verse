@@ -234,6 +234,8 @@ export type Database = {
           parent_franchise_id: string | null
           active: boolean
           aliases: string[]
+          accent_color: string | null
+          image_url: string | null
           created_at: string
         }
         Insert: {
@@ -244,6 +246,8 @@ export type Database = {
           parent_franchise_id?: string | null
           active?: boolean
           aliases?: string[]
+          accent_color?: string | null
+          image_url?: string | null
           created_at?: string
         }
         Update: {
@@ -254,6 +258,8 @@ export type Database = {
           parent_franchise_id?: string | null
           active?: boolean
           aliases?: string[]
+          accent_color?: string | null
+          image_url?: string | null
           created_at?: string
         }
         Relationships: [

@@ -25,6 +25,8 @@ export interface Filters {
   giftOccasion: string;
   /** Année de l'occasion, ou vide */
   giftYear: string;
+  /** Uniquement les jouets sans franchise / univers */
+  withoutUniverse?: boolean;
 }
 
 export interface FilterSidebarProps {
@@ -46,6 +48,7 @@ export interface FilterSidebarProps {
   onReleaseYearChange: (year: string) => void;
   onGiftOccasionChange?: (occasion: string) => void;
   onGiftYearChange?: (year: string) => void;
+  onWithoutUniverseChange?: (value: boolean) => void;
   onResetFilters: () => void;
   onClearSearch?: () => void;
   isSearchActive?: boolean;
