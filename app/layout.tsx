@@ -52,7 +52,7 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="fr" data-theme="dark" className={`${Lato.variable} ${MontserratAlternates.variable}`} suppressHydrationWarning>
+    <html lang="fr" data-theme="dark" data-scroll-behavior="smooth" className={`${Lato.variable} ${MontserratAlternates.variable}`} suppressHydrationWarning>
       <body 
         className={`${Lato.className} ${MontserratAlternates.className}`}
         suppressHydrationWarning={true}

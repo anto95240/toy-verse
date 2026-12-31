@@ -16,6 +16,7 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "*.supabase.co" },
     ],
     formats: ["image/webp", "image/avif"],
+    qualities: [60, 75],
     unoptimized: isDev,
   },
   eslint: { ignoreDuringBuilds: false },
