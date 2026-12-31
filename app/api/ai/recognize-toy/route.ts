@@ -1,17 +1,64 @@
 import { NextResponse } from "next/server";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { createSupabaseAdmin } from "@/lib/supabase/admin";
-import { callGemini, parseGeminiJSON } from "@/lib/ai/gemini";
-import { listFranchiseLabels } from "@/lib/supabase/referential";
+import { callGeminiDetailed, parseGeminiJSON, type CallGeminiResult } from "@/lib/ai/gemini";
 import {
   buildCompactCatalogText,
-  resolvePrefillReferentials,
+  resolvePrefillFromLoadedRefs,
   scoreCatalogCandidate,
   type CatalogEntry,
   type RecognitionIdentified,
   type RecognitionResponse,
+  type RefLookupItem,
 } from "@/lib/ai/recognizeToyHelper";
 import type { Theme, Toy } from "@/types/theme";
+
+export const maxDuration = 30;
+
+function geminiErrorResponse(result: CallGeminiResult) {
+  if (result.errorCode === "RATE_LIMIT") {
+    return NextResponse.json(
+      { error: "Quota de reconnaissance visuelle atteint. Réessayez dans une minute." },
+      { status: 429 }
+    );
+  }
+  if (result.errorCode === "MISSING_KEY" || result.errorCode === "AUTH_ERROR") {
+    return NextResponse.json(
+      { error: "Clé API de reconnaissance visuelle manquante ou invalide." },
+      { status: 500 }
+    );
+  }
+  if (result.errorCode === "TIMEOUT") {
+    return NextResponse.json(
+      { error: "L'analyse visuelle a pris trop de temps. Réessayez." },
+      { status: 504 }
+    );
+  }
+  return NextResponse.json(
+    {
+      error:
+        "Le service de reconnaissance visuelle est temporairement indisponible. Réessayez dans un instant.",
+    },
+    { status: 503 }
+  );
+}
+
+async function loadFranchisesWithOptionalAliases(
+  admin: ReturnType<typeof createSupabaseAdmin>
+): Promise<RefLookupItem[]> {
+  const full = await admin
+    .from("franchises")
+    .select("id, name, slug, aliases")
+    .eq("active", true);
+  if (!full.error) {
+    return (full.data ?? []) as RefLookupItem[];
+  }
+  const plain = await admin
+    .from("franchises")
+    .select("id, name, slug")
+    .eq("active", true);
+  return ((plain.data ?? []) as RefLookupItem[]).map((r) => ({ ...r, aliases: [] }));
+}
 
 export async function POST(req: Request) {
   try {
@@ -39,7 +86,6 @@ export async function POST(req: Request) {
       { data: categoriesData },
       { data: studiosData },
       franchisesData,
-      { data: franchiseRows },
       { data: charactersData },
     ] = await Promise.all([
       supabase.from("themes").select("*").eq("user_id", user.id).order("name"),
@@ -49,23 +95,25 @@ export async function POST(req: Request) {
         .eq("user_id", user.id)
         .order("created_at", { ascending: false }),
       admin.from("categories_v2").select("id, name, slug").eq("active", true),
-      admin.from("studios").select("id, name, slug").eq("active", true),
-      listFranchiseLabels(admin),
-      admin.from("franchises").select("id, name").eq("active", true),
+      admin.from("studios").select("id, name, slug, aliases").eq("active", true),
+      loadFranchisesWithOptionalAliases(admin),
       admin.from("characters").select("id, name, slug").eq("active", true),
     ]);
 
     const themes = (themesData ?? []) as Theme[];
     const toys = (toysData ?? []) as Toy[];
+    const categories = (categoriesData ?? []) as RefLookupItem[];
+    const studios = (studiosData ?? []) as RefLookupItem[];
+    const characters = (charactersData ?? []) as RefLookupItem[];
+
+    const toNameMap = (rows: RefLookupItem[]) =>
+      new Map(rows.map((r) => [r.id, r.name]));
 
     const themeMap = new Map(themes.map((t) => [t.id, t]));
-    const toNameMap = (rows: Array<{ id: string; name: string }> | null) =>
-      new Map((rows ?? []).map((r) => [r.id, r.name]));
-
-    const catNameMap = toNameMap(categoriesData);
-    const stuNameMap = toNameMap(studiosData);
-    const fraNameMap = toNameMap(franchiseRows);
-    const charNameMap = toNameMap(charactersData);
+    const catNameMap = toNameMap(categories);
+    const stuNameMap = toNameMap(studios);
+    const fraNameMap = toNameMap(franchisesData);
+    const charNameMap = toNameMap(characters);
 
     const catalogEntries: CatalogEntry[] = toys.map((toy) => ({
       id: toy.id,
@@ -89,93 +137,77 @@ export async function POST(req: Request) {
       release_date: toy.release_date,
     }));
 
-    const catList = (categoriesData ?? []).map((c: { name: string }) => c.name).join(", ");
-    const stuList = (studiosData ?? []).map((s: { name: string }) => s.name).join(", ");
+    const catList = categories.map((c) => c.name).join(", ");
+    const stuList = studios.map((s) => s.name).join(", ");
     const fraList = franchisesData
-      .map((f) => (f.aliases.length ? `${f.name} [${f.aliases.join(", ")}]` : f.name))
+      .map((f) => {
+        const aliases = (f.aliases ?? []).slice(0, 3);
+        return aliases.length ? `${f.name} [${aliases.join(", ")}]` : f.name;
+      })
       .join(", ");
 
-    let candidateEntries = catalogEntries;
+    let parsed: RecognitionResponse | null = null;
 
-    if (catalogEntries.length > 250) {
-      const identifyPrompt = `Tu es un expert en jouets de collection.
-Analyse cette photo de jouet et identifie le jouet exact.
-Réponds uniquement en JSON strict :
-{
-  "nom": "Nom complet du jouet ou null",
-  "category_name": "Catégorie (parmi : ${catList}) ou null",
-  "studio_name": "Marque/Studio (parmi : ${stuList}) ou null",
-  "franchise_name": "Franchise (parmi : ${fraList}) ou null",
-  "character_names": ["Personnage 1"],
-  "numero": "Numéro de set/référence ou null",
-  "release_date": 2023,
-  "nb_pieces": null,
-  "taille": null,
-  "keywords": ["mot1", "mot2", "mot3"]
-}`;
-      const pass1Raw = await callGemini(identifyPrompt, imageBase64);
-      if (pass1Raw) {
-        const pass1 = parseGeminiJSON<RecognitionIdentified>(pass1Raw);
-        if (pass1) {
-          candidateEntries = [...catalogEntries]
-            .map((entry) => ({ entry, score: scoreCatalogCandidate(entry, pass1) }))
-            .sort((a, b) => b.score - a.score)
-            .slice(0, 180)
-            .map((x) => x.entry);
-        }
+    if (catalogEntries.length > 700) {
+      // Très grande collection : passe 1 avec image pour identifier, passe 2 texte seul sur le top 160
+      const identifyPrompt = `Expert jouets de collection. Identifie ce jouet (JSON strict):
+{"nom":"string|null","category_name":"(${catList})|null","studio_name":"(${stuList})|null","franchise_name":"(${fraList})|null","character_names":["string"],"numero":"string|null","release_date":2024,"nb_pieces":null,"taille":null,"keywords":["mot1","mot2"]}`;
+      const pass1Result = await callGeminiDetailed(identifyPrompt, imageBase64, 1, {
+        preferFastModel: true,
+        timeoutMs: 8000,
+      });
+      if (!pass1Result.text) {
+        return geminiErrorResponse(pass1Result);
       }
-    }
+      const pass1 = parseGeminiJSON<RecognitionIdentified>(pass1Result.text);
+      if (pass1) {
+        const candidateEntries = [...catalogEntries]
+          .map((entry) => ({ entry, score: scoreCatalogCandidate(entry, pass1) }))
+          .sort((a, b) => b.score - a.score)
+          .slice(0, 160)
+          .map((x) => x.entry);
 
-    const prompt = `Tu es un expert en jouets de collection (Lego, Funko Pop, Figurines, Playmobil, Meccano, Puzzles, etc.).
-Tâche 1 : Identifie précisément le jouet visible sur la photo (nom exact, marque/studio, catégorie, franchise/univers, personnages, numéro de set/référence, année de sortie, nombre de pièces, taille).
-Tâche 2 : Parcours la collection personnelle de l'utilisateur ci-dessous et détermine si ce jouet figure déjà dans sa collection.
-
-Catégories connues : ${catList}
-Studios connus : ${stuList}
-Franchises connues : ${fraList}
-
-Collection de l'utilisateur (${candidateEntries.length} jouets) :
+        const matchPrompt = `Jouet identifié : ${JSON.stringify(pass1)}
+Collection (${candidateEntries.length} candidats, format ID|Nom|Thème|Univers|Studio|Num|Persos) :
 ${buildCompactCatalogText(candidateEntries)}
 
-Règles strictes :
-- Ne retourne une correspondance dans "matches" QUE si le jouet sur la photo correspond réellement (confiance >= 50) à une fiche de la collection.
-- Si le jouet n'est PAS dans la collection, renvoie "matches": [].
-- Utilise le NOM PRINCIPAL des franchises (pas les alias entre crochets).
+Retourne UNIQUEMENT {"matches":[{"toyId":"uuid","confidence":92,"reason":"Courte explication"}]} (confidence >= 50, [] si absent).`;
 
-Réponds UNIQUEMENT en JSON strict :
-{
-  "identified": {
-    "nom": "Nom précis du jouet",
-    "category_name": "Catégorie ou null",
-    "studio_name": "Studio/Marque ou null",
-    "franchise_name": "Franchise ou null",
-    "character_names": ["Personnage"],
-    "numero": "Numéro de set/série ou null",
-    "release_date": 2023,
-    "nb_pieces": 500,
-    "taille": "Taille/échelle ou null"
-  },
-  "matches": [
-    {
-      "toyId": "uuid-du-jouet",
-      "confidence": 92,
-      "reason": "Courte explication en français"
+        const pass2Result = await callGeminiDetailed(matchPrompt, undefined, 1, {
+          preferFastModel: true,
+          timeoutMs: 8000,
+        });
+        const pass2 = pass2Result.text
+          ? parseGeminiJSON<{ matches?: RecognitionResponse["matches"] }>(pass2Result.text)
+          : null;
+        parsed = { identified: pass1, matches: pass2?.matches ?? [] };
+      }
+    } else {
+      const prompt = `Expert jouets (Lego, Funko Pop, Figurines, Playmobil, Puzzles…).
+1. Identifie le jouet sur la photo.
+2. Cherche s'il existe déjà dans la collection ci-dessous.
+
+Catégories : ${catList}
+Studios : ${stuList}
+Franchises : ${fraList}
+
+Collection (${catalogEntries.length} jouets, format ID|Nom|Thème|Univers|Studio|Num|Persos) :
+${buildCompactCatalogText(catalogEntries)}
+
+Règles : matches uniquement si confiance >= 50 (sinon []), nom principal de franchise sans alias.
+JSON strict :
+{"identified":{"nom":"","category_name":null,"studio_name":null,"franchise_name":null,"character_names":[],"numero":null,"release_date":null,"nb_pieces":null,"taille":null},"matches":[{"toyId":"uuid","confidence":92,"reason":"courte raison fr"}]}`;
+
+      const rawResult = await callGeminiDetailed(prompt, imageBase64, 1, {
+        preferFastModel: true,
+        timeoutMs: 8000,
+      });
+      if (!rawResult.text) {
+        return geminiErrorResponse(rawResult);
+      }
+      parsed = parseGeminiJSON<RecognitionResponse>(rawResult.text);
     }
-  ]
-}`;
 
-    const rawResponse = await callGemini(prompt, imageBase64);
-    if (!rawResponse) {
-      return NextResponse.json(
-        {
-          error:
-            "Le service de reconnaissance visuelle est temporairement indisponible. Réessayez dans un instant.",
-        },
-        { status: 503 }
-      );
-    }
-
-    const parsed = parseGeminiJSON<RecognitionResponse>(rawResponse);
     if (!parsed || !parsed.identified) {
       return NextResponse.json(
         { error: "Impossible d'analyser la réponse visuelle" },
@@ -197,8 +229,13 @@ Réponds UNIQUEMENT en JSON strict :
         };
       });
 
-    const prefillResolved = await resolvePrefillReferentials(
-      admin,
+    const prefillResolved = resolvePrefillFromLoadedRefs(
+      {
+        categories,
+        studios,
+        franchises: franchisesData,
+        characters,
+      },
       parsed.identified,
       themes
     );

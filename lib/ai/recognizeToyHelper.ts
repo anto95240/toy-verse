@@ -1,5 +1,3 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-import { pickByNameOrAlias, searchReferential } from "@/lib/supabase/referential";
 import type { Theme } from "@/types/theme";
 
 export interface CatalogEntry {
@@ -34,6 +32,13 @@ export interface RecognitionResponse {
     confidence: number;
     reason: string;
   }>;
+}
+
+export interface RefLookupItem {
+  id: string;
+  name: string;
+  slug: string;
+  aliases?: string[] | null;
 }
 
 function norm(value: string | null | undefined): string {
@@ -122,70 +127,78 @@ export function buildCompactCatalogText(entries: CatalogEntry[]): string {
   return entries
     .map((c) =>
       [
-        `ID:${c.id}`,
-        `Nom:${c.nom}`,
-        c.theme ? `Thème:${c.theme}` : "",
-        c.franchise ? `Franchise:${c.franchise}` : "",
-        c.studio ? `Studio:${c.studio}` : "",
-        c.categorie ? `Cat:${c.categorie}` : "",
-        c.numero ? `Num:${c.numero}` : "",
-        c.characters.length ? `Persos:${c.characters.join("/")}` : "",
-        c.release_date ? `Année:${c.release_date}` : "",
+        c.id,
+        c.nom,
+        c.theme,
+        c.franchise || "",
+        c.studio || "",
+        c.numero || "",
+        c.characters.join("/"),
       ]
-        .filter(Boolean)
-        .join(" | ")
+        .join("|")
+        .replace(/\|+$/, "")
     )
     .join("\n");
 }
 
-export async function resolvePrefillReferentials(
-  admin: SupabaseClient,
+function matchRefItem(
+  items: RefLookupItem[],
+  query: string | null | undefined
+): { id: string; name: string; slug: string } | null {
+  const q = norm(query);
+  if (!q) return null;
+
+  for (const item of items) {
+    if (norm(item.name) === q) {
+      return { id: item.id, name: item.name, slug: item.slug };
+    }
+    if ((item.aliases ?? []).some((a) => norm(a) === q)) {
+      return { id: item.id, name: item.name, slug: item.slug };
+    }
+  }
+
+  for (const item of items) {
+    const n = norm(item.name);
+    if (n.includes(q) || q.includes(n)) {
+      return { id: item.id, name: item.name, slug: item.slug };
+    }
+    if ((item.aliases ?? []).some((a) => norm(a).includes(q) || q.includes(norm(a)))) {
+      return { id: item.id, name: item.name, slug: item.slug };
+    }
+  }
+
+  return null;
+}
+
+export function resolvePrefillFromLoadedRefs(
+  refs: {
+    categories: RefLookupItem[];
+    studios: RefLookupItem[];
+    franchises: RefLookupItem[];
+    characters: RefLookupItem[];
+  },
   id: RecognitionIdentified,
   themes: Theme[]
 ) {
-  const [catHits, stuHits, fraHits] = await Promise.all([
-    id.category_name
-      ? searchReferential(admin, "category", id.category_name, 1)
-      : Promise.resolve([]),
-    id.studio_name
-      ? searchReferential(admin, "studio", id.studio_name, 1)
-      : Promise.resolve([]),
-    id.franchise_name
-      ? searchReferential(admin, "franchise", id.franchise_name, 8)
-      : Promise.resolve([]),
-  ]);
+  const category = matchRefItem(refs.categories, id.category_name);
+  const studio = matchRefItem(refs.studios, id.studio_name);
+  const franchise = matchRefItem(refs.franchises, id.franchise_name);
 
-  const pickedFranchise = id.franchise_name
-    ? pickByNameOrAlias(fraHits, id.franchise_name)
-    : null;
-
-  const resolvedCharacters = [];
+  const seenChar = new Set<string>();
+  const characters: Array<{ id: string; name: string; slug: string }> = [];
   for (const chName of (id.character_names ?? []).slice(0, 4)) {
-    const hits = await searchReferential(admin, "character", chName, 1);
-    if (hits[0]) {
-      resolvedCharacters.push({
-        id: hits[0].id,
-        name: hits[0].name,
-        slug: hits[0].slug,
-      });
+    const hit = matchRefItem(refs.characters, chName);
+    if (hit && !seenChar.has(hit.id)) {
+      seenChar.add(hit.id);
+      characters.push(hit);
     }
   }
 
   return {
-    category: catHits[0]
-      ? { id: catHits[0].id, name: catHits[0].name, slug: catHits[0].slug }
-      : null,
-    studio: stuHits[0]
-      ? { id: stuHits[0].id, name: stuHits[0].name, slug: stuHits[0].slug }
-      : null,
-    franchise: pickedFranchise
-      ? {
-          id: pickedFranchise.id,
-          name: pickedFranchise.name,
-          slug: pickedFranchise.slug,
-        }
-      : null,
-    characters: resolvedCharacters,
+    category,
+    studio,
+    franchise,
+    characters,
     suggestedThemeId: pickSuggestedThemeId(themes, id),
   };
 }

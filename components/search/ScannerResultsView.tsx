@@ -47,27 +47,27 @@ export async function compressImageForScan(
   file: File
 ): Promise<{ base64: string; previewUrl: string }> {
   return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onerror = () => reject(new Error("Impossible de lire l'image"));
-    reader.onload = () => {
-      const img = new Image();
-      img.onerror = () => reject(new Error("Format d'image invalide"));
-      img.onload = () => {
-        const maxDim = 768;
-        const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
-        const width = Math.max(1, Math.round(img.width * scale));
-        const height = Math.max(1, Math.round(img.height * scale));
-        const canvas = document.createElement("canvas");
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext("2d");
-        ctx?.drawImage(img, 0, 0, width, height);
-        const dataUrl = canvas.toDataURL("image/jpeg", 0.78);
-        resolve({ base64: dataUrl, previewUrl: dataUrl });
-      };
-      img.src = String(reader.result);
+    const objectUrl = URL.createObjectURL(file);
+    const img = new Image();
+    img.onerror = () => {
+      URL.revokeObjectURL(objectUrl);
+      reject(new Error("Format d'image invalide"));
     };
-    reader.readAsDataURL(file);
+    img.onload = () => {
+      const maxDim = 512;
+      const scale = Math.min(1, maxDim / Math.max(img.width, img.height));
+      const width = Math.max(1, Math.round(img.width * scale));
+      const height = Math.max(1, Math.round(img.height * scale));
+      const canvas = document.createElement("canvas");
+      canvas.width = width;
+      canvas.height = height;
+      const ctx = canvas.getContext("2d");
+      ctx?.drawImage(img, 0, 0, width, height);
+      URL.revokeObjectURL(objectUrl);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.72);
+      resolve({ base64: dataUrl, previewUrl: dataUrl });
+    };
+    img.src = objectUrl;
   });
 }
 
